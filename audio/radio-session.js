@@ -1,0 +1,56 @@
+// The radio as a whole: what the pilot says, what the tower answers, and the captions.
+import { createTower } from './atc-logic.js';
+import { createRadio } from './radio.js';
+import { createVoice } from './voice.js';
+import { createRadioControl } from './radio-control.js';
+import { createRadioCaption } from '../ui/radio-caption.js';
+
+const NO_POWER = { by: 'pilot', text: 'RADIO HAS NO POWER: switch the generator on first' };
+
+export function createRadioSession(renderer, sound) {
+  const tower = createTower();
+  const radio = createRadio(sound);
+  const caption = createRadioCaption();
+  let radioKey = false; // the desktop key, C
+  const voice = createVoice();
+  const radioControl = createRadioControl(voice);
+  renderer.xr.addEventListener('sessionstart', voice.prepare); // voice is for VR only
+  for (const i of [0, 1]) {
+    for (const type of ['selectstart', 'squeezestart']) renderer.xr.getController(i).addEventListener(type, voice.unlock);
+  }
+
+  function reset(onGround, cleared) {
+    tower.reset(!onGround, cleared);
+    radio.reset();
+  }
+
+  // Call every frame. active: false while paused or crashed, which drops anything being said.
+  function update(dt, { active, hands, r, startup, controls, lines = [] }) {
+    if (active) {
+      const speaking = radioControl.update(!!hands.right?.thumbPress, radioKey);
+      const asked = radio.busy() ? null : radioControl.take(); // waits for the radio to be free
+      const powered = startup.lights().mainGen;
+      const calls = tower.step(dt, {
+        r, complete: startup.complete(), powered,
+        request: asked?.request, throttle: controls.state.throttle, parked: controls.state.parked,
+      });
+      if (asked && !powered) calls.push(NO_POWER); // the tower stays silent: say why
+      if (asked?.say) calls.unshift(asked.say); // what was heard, shown first
+      calls.push(...lines); // the instructor's
+      const heard = radio.update(dt, calls, r.pullUp || !!speaking);
+      if (heard || speaking) sound.duck(); // the engine makes way for the voices, and the microphone
+      // The instructor's words are on the lesson card already.
+      caption.update(speaking ?? (heard?.by === 'coach' ? null : heard));
+    } else radioControl.cancel();
+    radioKey = false;
+  }
+
+  return {
+    mesh: caption.mesh,
+    reset,
+    update,
+    talk: () => { radioKey = true; },
+    mayMove: () => tower.mayMove(),
+    cleared: () => tower.state.cleared,
+  };
+}

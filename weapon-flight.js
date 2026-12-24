@@ -1,0 +1,156 @@
+// The weapon selector and the guided missiles in flight: A (or Q) picks gun, AIM-9, AIM-120 or
+// GBU-12, the trigger fires the picked one. The cannon itself is in gun-flight.js, the bomb in bomb-flight.js.
+import * as sim from './sim/flight.js';
+import { createMissiles, seekerPick } from './sim/missile.js';
+import { turn } from './sim/hitbox.js';
+import { clock } from './sim/traffic.js';
+import { sky } from './sim/sky.js';
+import { MISSILES } from './config/missile.js';
+import { createMissileView } from './world/missile-view.js';
+import { createWreckView } from './world/wreck-view.js';
+import { createGroundTargetView } from './world/ground-target-view.js';
+import { createJetStores } from './world/jet-stores.js';
+import { loadout } from './sim/loadout.js';
+import { tgp } from './sim/tgp.js';
+import { mfdPages } from './sim/mfd-pages.js';
+import { airframe } from './sim/airframe.js';
+import { F16 } from './config/f16.js';
+import { createBombFlight } from './bomb-flight.js';
+import { armament } from './sim/arming.js';
+import { GBU12 } from './config/gbu12.js';
+import { shake } from './ui/vibration.js';
+import { su27Wcs } from './sim/su27-wcs.js';
+
+const ORDER = ['gun', 'aim9', 'aim120', 'gbu12'];
+const order = () => F16.weapons ?? ORDER; // another jet's selector (config/su27-flight.js)
+
+// plane: the aircraft group, which carries the missiles hanging on the wings.
+export function createWeaponFlight(world, plane) {
+  const missiles = createMissiles();
+  const view = createMissileView(world);
+  const wrecks = createWreckView(world); // shot-down jets, by either weapon, burning on their way down
+  const ground = createGroundTargetView(world); // the parked column, by any weapon
+  const bombs = createBombFlight(world);
+  const bursts = [];
+  let thud = null; // a wreck's distant boom that has just arrived, for the sound
+  let groundWas = false; // ground mode on the last step
+  let stores = null; // the missiles on the wings, for the jet picked now
+  let storesFor = '';
+  function hang() {
+    if (storesFor === airframe()) return;
+    if (stores) plane.remove(stores.group);
+    stores = createJetStores(airframe());
+    plane.add(stores.group);
+    storesFor = airframe();
+  }
+  let weapon = 'gun';
+  let lentFor = null; // what the lent stores were lent for
+  let lock = () => null; // the radar lock's target number
+  let triggerWas = false, cycleWas = false;
+  let seen = null;   // the target the picked missile would go for, or null
+  let cue = '';
+  let launches = 0;
+  const heard = { releases: 0, ignitions: 0, booms: 0, boomLevel: 0, roar: 0 }; // what the sound needs: counts, and how near
+
+  // The jet number the picked missile would be fired at, or null.
+  function aim(own) {
+    if (weapon === 'aim9') return seekerPick(own, clock.seconds);
+    if (weapon === 'aim120') {
+      const id = lock();
+      if (id === null || id === undefined || id >= sky.count() || sky.isDown(id, clock.seconds)) return null;
+      const t = sky.at(id, clock.seconds);
+      return Math.hypot(t.north - own.north, t.east - own.east, t.altitude - own.up) <= MISSILES.aim120.lockRange ? id : null;
+    }
+    return null;
+  }
+
+  // The next weapon that has something left (the gun always does).
+  function next() {
+    const list = order();
+    for (let k = 1; k <= list.length; k++) {
+      const pick = list[(list.indexOf(weapon) + k) % list.length];
+      if (pick === 'gun' || loadout.count(pick) > 0) { weapon = pick; return; }
+    }
+  }
+
+  // Ground mode picks the bomb if there is one; leaving it goes back to the gun.
+  function followMode() {
+    if (tgp.on() === groundWas) return;
+    groundWas = tgp.on();
+    if (groundWas && loadout.count('gbu12') > 0) weapon = 'gbu12';
+    else if (!groundWas && weapon === 'gbu12') weapon = 'gun';
+  }
+
+  // What the HUD and the sounds need to know. The bomb is never "ready": that would show a missile's LOCK.
+  function status() {
+    if (F16.wcs === 'su27') { // its HUD and tones read `su` (sim/su27-wcs.js); no F-16 LOCK or growl
+      const name = MISSILES[weapon]?.name ?? null, su = su27Wcs.info();
+      return { name, left: name ? missiles.left(weapon) : 0, cue: '', ready: false, tone: false, su, launches, ...heard };
+    }
+    if (weapon === 'gun') return { name: null, launches, ...heard };
+    if (weapon === 'gbu12') {
+      const left = loadout.count('gbu12');
+      // RDY is the stores system's word for armed: in SIMULATE it says SIM, and nothing with MASTER ARM off.
+      const armed = !F16.armSwitches ? 'RDY' : { arm: 'RDY', sim: 'SIM', off: '' }[armament.master()];
+      return { name: GBU12.name, left, cue: !left ? 'EMPTY' : tgp.on() ? armed : 'SEL A-G', ready: false, tone: false, bomb: bombs.status(), launches, ...heard };
+    }
+    return { name: MISSILES[weapon].name, left: missiles.left(weapon), cue, ready: seen !== null, tone: seen !== null && weapon === 'aim9', launches, ...heard };
+  }
+
+  return {
+    useLock(fn) { lock = fn; },
+    // One physics step. input: { fire, cycle }. s: the aircraft state. free: the pilot can act.
+    step(dt, input, s, free) {
+      if (input.cycle && !cycleWas) next();
+      cycleWas = input.cycle;
+      const q = [s[sim.Q0], s[sim.Q1], s[sim.Q2], s[sim.Q3]];
+      const [vn, ve, vd] = turn(q, [s[sim.U], s[sim.V], s[sim.W]]);
+      const own = { q, north: s[sim.N], east: s[sim.E], up: s[sim.ALT], vn, ve, vu: -vd };
+      if (F16.wcs === 'su27') seen = su27Wcs.step(dt, { weapon, own, lock: lock(), seconds: clock.seconds, free, left: missiles.left(weapon) });
+      else seen = free ? aim(own) : null;
+      tgp.step(dt, own, { x: input.podX, y: input.podY }, clock.seconds); // the targeting pod
+      followMode();
+      if (input.fire && !triggerWas && free && seen !== null && armament.live() && missiles.fire(weapon, own, seen)) {
+        launches++;
+        shake(MISSILES.shake.launch.seconds, MISSILES.shake.launch.strength); // the thump as it drops away
+      }
+      triggerWas = input.fire;
+      const out = missiles.step(dt, clock.seconds, lock());
+      if (F16.wcs === 'su27') su27Wcs.watch(missiles.flying(), lock());
+      bursts.push(...out.bursts);
+      const away = (p) => Math.hypot(p[0] - own.north, p[1] - own.east, p[2] - own.up);
+      const bomb = bombs.step(dt, own, input.fire, free, weapon === 'gbu12', clock.seconds);
+      if (bomb.released) {
+        heard.releases++; // the rack's clunk: a bomb has no motor, so no launch sound
+        shake(GBU12.shake.seconds, GBU12.shake.strength);
+      }
+      for (const p of bomb.impacts) { heard.booms++; heard.boomLevel = Math.max(0.35, 1 / (1 + away(p) / 1200)); }
+      for (const p of out.ignited) {
+        heard.ignitions++;
+        if (away(p) < 60) shake(MISSILES.shake.ignite.seconds, MISSILES.shake.ignite.strength); // the motor lights close to you
+      }
+      heard.roar = 0;
+      for (const m of missiles.flying()) {
+        const M = MISSILES[m.type], lit = m.age - (M.drop ?? MISSILES.drop);
+        if (lit > 0 && lit < M.burn) heard.roar = Math.max(heard.roar, 1 / (1 + away([m.n, m.e, m.u]) / 500));
+      }
+      cue = !MISSILES[weapon] ? '' : seen !== null ? (weapon === 'aim9' ? 'TONE' : 'SHOOT') : missiles.left(weapon) ? (weapon === 'aim9' ? 'SRCH' : 'NO LOCK') : 'EMPTY';
+    },
+    // surfaces: the jet's, to know which wing has come off with its missiles.
+    draw(dt, surfaces) {
+      view.update(dt, missiles.flying(), bursts);
+      bombs.draw(dt);
+      thud = wrecks.update(clock.seconds);
+      ground.update(clock.seconds);
+      bursts.length = 0;
+      hang();
+      stores.update((station) => loadout.on(station), (station) => loadout.slots(station), { '-1': !!surfaces?.wingL, 1: !!surfaces?.wingR });
+    },
+    gunSelected: () => weapon === 'gun',
+    incoming: () => missiles.flying().findLast((m) => m.target !== null) ?? null, // the newest still after someone
+    status, // for the HUD and the seeker sound
+    takeThud: () => { const was = thud; thud = null; return was; },
+    // bombing: this is the "Bombing run" start, which hangs bombs on for the flight. lend: a fight's stores.
+    reset(bombing = false, lend = null) { const kind = bombing ? 'bombing' : lend ? 'fight' : null; if (kind !== lentFor) loadout.lend(null); lentFor = kind; loadout.lend(bombing ? GBU12.lend[airframe()] : lend, airframe()); tgp.reset(); mfdPages.reset(); su27Wcs.reset(); bombs.reset(); groundWas = false; missiles.reset(); view.clear(); wrecks.clear(); thud = null; ground.clear(); bursts.length = 0; weapon = 'gun'; launches = 0; Object.assign(heard, { releases: 0, ignitions: 0, booms: 0, boomLevel: 0, roar: 0 }); triggerWas = cycleWas = false; seen = null; },
+  };
+}

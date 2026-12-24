@@ -1,0 +1,73 @@
+// Draws the circling F-16s: the same outside model as the player's jet, gear up. In a fight they
+// are gone, and the targets are whoever sim/sky.js says (the enemy, drawn by bandit-view.js).
+import * as THREE from 'three';
+import { COCKPIT } from '../config/cockpit.js';
+import { CG } from '../config/landing-gear.js';
+import { TRAFFIC } from '../config/traffic.js';
+import { createSolids, block, COLORS } from '../cockpit/parts.js';
+import { buildExterior } from '../cockpit/exterior.js';
+import { addFixedSpeedBrakes } from '../cockpit/speed-brakes.js';
+import { buildCanopy, buildCanopyFrame } from '../cockpit/canopy.js';
+import { createCanopyGlass } from '../cockpit/canopy-glass.js';
+import { addPilotBust } from '../cockpit/pilot-head.js';
+import { PAINT } from '../cockpit/exterior-shapes.js';
+import { circling, BANK, clock } from '../sim/traffic.js';
+import { kills } from '../sim/kills.js';
+import { sky } from '../sim/sky.js';
+
+// One jet, with the pilot's eye at the origin. Its shapes are built once and shared by the copies.
+// tipMissiles: false leaves out the wingtip missiles: the player's jet hangs its own from the loadout.
+export function buildJet({ tipMissiles = true, pod = false } = {}) {
+  const solids = createSolids();
+  const lowered = new THREE.Matrix4().makeTranslation(0, -COCKPIT.railDrop, 0);
+  const shell = { add: (g, color, position, rotation) => solids.add(g, color, position, rotation, lowered) };
+  buildExterior(shell, { tipMissiles, pod });
+  addFixedSpeedBrakes(shell); // shut: these jets never use them
+  buildCanopy(shell);
+  buildCanopyFrame(shell);
+  // There is no cockpit inside: a dark floor, a seat and the pilot's shoulders and helmet fill the bubble.
+  solids.add(block(0.98, 0.02, 2.0), COLORS.black, [0, -0.55, -0.2]);
+  solids.add(block(0.4, 0.55, 0.15), PAINT.dark, [0, -0.35, 0.4], [0.5, 0, 0]);
+  addPilotBust(solids);
+  const jet = new THREE.Group();
+  jet.add(
+    solids.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+    createCanopyGlass(),
+  );
+  return jet;
+}
+
+export function createTraffic() {
+  const group = new THREE.Group();
+  const model = buildJet();
+  const jets = Array.from({ length: TRAFFIC.count }, () => {
+    const body = model.clone();
+    body.position.set(-CG[0], -CG[1], -CG[2]); // so it banks about its centre of gravity
+    const jet = new THREE.Group();
+    jet.rotation.order = 'YXZ';
+    jet.add(body);
+    group.add(jet);
+    return jet;
+  });
+  let seconds = 0;
+
+  // dt: seconds since the last frame. Not called while the game is paused.
+  function update(dt) {
+    seconds += dt;
+    clock.seconds = seconds;
+    jets.forEach((jet, i) => {
+      const at = circling(i, seconds);
+      jet.visible = !sky.fighting() && !kills.isDown(i, seconds); // shot down: gone until it respawns
+      jet.position.set(at.east, at.altitude, -at.north);
+      jet.rotation.set(0, -at.heading, -BANK); // right wing down, into the turn
+    });
+  }
+  // Where the targets are now, for the radar.
+  const targets = () => Array.from({ length: sky.count() }, (_, i) => {
+    const at = sky.at(i, seconds);
+    return { ...at, heading: THREE.MathUtils.radToDeg(at.heading), down: kills.isDown(i, seconds) };
+  });
+  update(0);
+
+  return { group, update, targets };
+}
