@@ -5,6 +5,7 @@ import { SWITCHES } from '../config/switches.js';
 import { TOP, PANEL } from '../config/a10-layout.js';
 import { createSolids, block, cylinder } from '../cockpit/parts.js';
 import { canvasFace, words } from './labels.js';
+import { airRefuel } from '../sim/refuel-state.js';
 
 // A light with its name on it, lying on a console: dim until lit.
 function lamp(label, colour, width, height, x, z) {
@@ -37,6 +38,17 @@ export function createA10Switches() {
       pivot.position.set(x, y, z - 0.012);
       solids.add(cylinder(0.0095, 0.011, 0.02, 16), 0x8d9195, [0, 0, 0], [Math.PI / 2, 0, 0]);
       solids.add(block(0.0028, 0.01, 0.002), 0xffffff, [0, 0.005, 0.011]);
+    } else if (spec.dial) { // a knob standing on a console, its white line turning
+      pivot.position.set(x, TOP, z);
+      solids.add(cylinder(0.0085, 0.01, 0.013, 14), 0x8d9195, [0, 0.0065, 0]);
+      solids.add(block(0.0024, 0.001, 0.01), 0xffffff, [0, 0.0135, -0.004]);
+    } else if (spec.lever) { // the grey RCVR handle, standing out of its slot
+      const slot = createSolids();
+      slot.add(block(0.008, 0.002, 0.075), 0x0f1011, [x, TOP + 0.001, z]);
+      group.add(slot.mesh());
+      pivot.position.set(x, TOP - 0.008, z);
+      solids.add(cylinder(0.0035, 0.0035, 0.032, 8), 0x8d9195, [0, 0.016, 0]);
+      solids.add(block(0.016, 0.016, 0.026), 0xb4b8bb, [0, 0.036, 0]);
     } else {
       const base = createSolids();
       if (front) {
@@ -54,7 +66,7 @@ export function createA10Switches() {
     }
     pivot.add(solids.mesh(material));
     group.add(pivot);
-    return { id: spec.id, turns: !!(spec.knob || spec.wheel), pivot, material };
+    return { id: spec.id, turns: !!(spec.knob || spec.wheel), dial: !!spec.dial, pivot, material };
   });
 
   const G = '#38e060', A = '#ffb020', R = '#ff3b30';
@@ -71,10 +83,12 @@ export function createA10Switches() {
 
   // view: what updateCockpit (cockpit/cockpit.js) passes.
   function update(view) {
-    const pose = { master: (view.master - 1) * 0.55, jfs: view.jfs ? -0.5 : 0.4, flcsTest: view.test ? -0.5 : 0.35 };
-    for (const { id, turns, pivot, material } of controls) {
+    const pose = { master: (view.master - 1) * 0.55, jfs: view.jfs ? -0.5 : 0.4, flcsTest: view.test ? -0.5 : 0.35,
+      airRefuel: airRefuel.open() ? 0.65 : -0.65 }; // back is OPEN
+    for (const { id, turns, dial, pivot, material } of controls) {
       const on = pose[id] ?? (view[id] ? -0.5 : 0.4);
-      if (turns) pivot.rotation.z = view[id] ? -0.9 : 0.9;
+      if (dial) pivot.rotation.y = 0.9 - 0.9 * (airRefuel.lightKnob() % 3); // OFF left, BRT right
+      else if (turns) pivot.rotation.z = view[id] ? -0.9 : 0.9;
       else pivot.rotation.x = on;
       material.emissive.set(view.inReach === id ? 0x2f8f3a : 0x000000);
     }

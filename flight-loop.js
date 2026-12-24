@@ -24,6 +24,8 @@ import { createCatapultView } from './world/catapult-view.js';
 import { startInfo } from './sim/starts.js';
 import { armament } from './sim/arming.js';
 import { createFightFlight } from './fight-flight.js';
+import { createTankerFlight } from './tanker-flight.js';
+import { createFixedSteps } from './sim/fixed-steps.js';
 
 // North-east-down (and forward-right-down) to the drawing's right-up-back axes.
 const attitude = (s, out) => out.set(s[sim.Q2], -s[sim.Q3], -s[sim.Q1], s[sim.Q0]);
@@ -35,6 +37,7 @@ export function createFlight(controls, jet, plane, world, onRestart) {
   const before = new THREE.Quaternion();
   const after = new THREE.Quaternion();
   let waiting = 0;
+  const onward = createFixedSteps(sim.STEP); // for what flies on after a crash or an ejection
   let message = '';
   let messageUntil = 0;
   let start = 'hangar';
@@ -50,14 +53,17 @@ export function createFlight(controls, jet, plane, world, onRestart) {
   const counter = createCountermeasureFlight(world); // chaff and flares
   const carrier = createCarrierFlight(createMeatball(world), createCatapultView(world)); // the catapult, the wires, the landing aid
   const fight = createFightFlight(world); // the 1v1 fight and its enemy
+  const tanker = createTankerFlight(world); // mid-air refuelling
   let breakage = null; // what broke last, for the sound: 'wing', 'wingDug' or 'gear'
   let wings = 0; // wings lost so far this flight
   let beginner = false; // easy flying: some leveling, and no blacking out
 
-  // where: 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', a kind of fight (config/fight.js), or an altitude for level flight. Left out, the last start is used again.
+  // where: 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', a kind of fight (config/fight.js), or an altitude for level flight. Left out, the last start is used again.
   function restart(where = start) {
     if (!fight.canFly(where)) { where = F16.quickStartAltitude; say('FIGHTS ARE F-16 ONLY FOR NOW', performance.now()); }
+    if (!tanker.canFly(where)) { where = F16.quickStartAltitude; say('REFUELLING: F-16 AND A-10 ONLY', performance.now()); }
     start = where;
+    tanker.reset(where);
     ejection = null;
     plane.visible = true;
     plane.position.set(0, 0, 0);
@@ -69,6 +75,7 @@ export function createFlight(controls, jet, plane, world, onRestart) {
     else if (where === 'carrier') carrier.reset(aircraft);
     else if (where === 'trap') carrier.resetLanding(aircraft);
     else if (where === 'bombing') resetOnBombingRun(aircraft);
+    else if (where === 'refuel') tanker.place(aircraft);
     else if (fight.is(where)) fight.place(aircraft, where);
     else sim.reset(aircraft, where);
     if (where !== 'carrier' && where !== 'trap') carrier.clear();
@@ -82,6 +89,7 @@ export function createFlight(controls, jet, plane, world, onRestart) {
     controls.setThrottle(aircraft.trimLever, onGround);
     if (where === 'challenge' || where === 'carrier' || where === 'trap') controls.state.gearDown = true;
     waiting = 0;
+    onward.reset();
     crash.reset();
     debris.reset();
     wings = 0;
@@ -113,7 +121,10 @@ export function createFlight(controls, jet, plane, world, onRestart) {
       else fight.lost('EJECTED');
     }
     if (ejection || crash.active()) {
-      for (let t = 0; t < dt; t += sim.STEP) fight.step(sim.STEP, aircraft, { gone: true }); // the enemy flies on
+      onward.run(dt, () => { // the enemy and the tanker fly on
+        fight.step(sim.STEP, aircraft, { gone: true });
+        tanker.step(sim.STEP, aircraft, { gone: true });
+      });
       if ((ejection ?? crash).advance(dt)) { fight.over(); restart(); }
       return;
     }
@@ -129,7 +140,10 @@ export function createFlight(controls, jet, plane, world, onRestart) {
       const indoors = underRoof(aircraft.state[sim.N], aircraft.state[sim.E], aircraft.state[sim.ALT]); // nothing fires in a hangar
       if (indoors && controls.state.fire) say('NO FIRING IN A HANGAR', now);
       gun.step(sim.STEP, controls.state.fire && !pilot.out() && !indoors && weapons.gunSelected() && armament.live() && !fight.holding(), aircraft.state);
-      weapons.step(sim.STEP, controls.state, aircraft.state, !pilot.out() && !aircraft.onGround && !indoors && !fight.holding()); // no launches with the weight on the wheels
+      const fuelling = tanker.step(sim.STEP, aircraft, { button: controls.state.cycle });
+      if (fuelling.note) say(fuelling.note, now);
+      if (fuelling.crash && !aircraft.event) aircraft.event = 'crash';
+      weapons.step(sim.STEP, tanker.weaponInput(controls.state), aircraft.state, !pilot.out() && !aircraft.onGround && !indoors && !fight.holding()); // no launches with the weight on the wheels
       const cmNote = counter.step(sim.STEP, controls.state.dispense, aircraft.state, aircraft.onGround, pilot.out());
       if (cmNote) say(cmNote, now);
       const deckNote = carrier.step(sim.STEP, aircraft, controls.state, start === 'carrier');
@@ -173,10 +187,12 @@ export function createFlight(controls, jet, plane, world, onRestart) {
   // The jet stays at the origin and turns about it, while the state is its centre of
   // gravity, so the world is shifted to match. Draw partway between the last two physics steps.
   function place() {
-    if (ejection) { fight.pose(1); return ejection.place(jet, plane, world); }
+    if (ejection) { fight.pose(onward.share()); tanker.pose(onward.share()); return ejection.place(jet, plane, world); }
     const t = crash.active() ? 1 : waiting / sim.STEP;
-    fight.pose(t);
-    if (crash.place()) return; // watching the replay
+    fight.pose(crash.active() ? onward.share() : t);
+    const replayed = crash.place(); // watching the replay
+    tanker.pose(crash.active() ? onward.share() : t, onward.behind(crash.lag()));
+    if (replayed) return;
     const s = aircraft.state;
     const between = (i) => THREE.MathUtils.lerp(previous[i], s[i], t);
     jet.quaternion.slerpQuaternions(attitude(previous, before), attitude(s, after), t);

@@ -5,6 +5,7 @@ import { COCKPIT } from '../config/cockpit.js';
 import { consoleSpot } from '../config/f16-consoles.js';
 import { COLORS as C, createSolids, cylinder, rounded } from './parts.js';
 import { engineGauge } from './faces.js';
+import { airRefuel } from '../sim/refuel-state.js';
 
 const top = -0.529 - COCKPIT.seatDrop;
 
@@ -123,7 +124,8 @@ export function createStartSwitches() {
   // view: { master, test, jfs, mfd, ufc, hud, hmcs, lights, gauges, powered, inReach }
   function update(view) {
     const pose = { master: (view.master - 1) * 0.55, jfs: view.jfs ? -0.5 : 0.4, flcsTest: view.test ? -0.5 : 0.35,
-      mfd: view.mfd ? -0.5 : 0.4, ufc: view.ufc ? -0.5 : 0.4, hmcs: view.hmcs ? -0.5 : 0.4 };
+      mfd: view.mfd ? -0.5 : 0.4, ufc: view.ufc ? -0.5 : 0.4, hmcs: view.hmcs ? -0.5 : 0.4,
+      airRefuel: airRefuel.open() ? -0.5 : 0.4 };
     wheel.rotation.x = view.hud ? -0.6 : 0.5;
     wheelMaterial.emissive.set(view.inReach === 'hud' ? 0x2f8f3a : 0x000000);
     for (const { id, pivot, material } of levers) {

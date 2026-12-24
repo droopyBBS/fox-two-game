@@ -26,8 +26,9 @@ export function createRadioCaption() {
     g.fillRect(0, 0, 768, 192);
     g.font = 'bold 34px sans-serif';
     g.textBaseline = 'middle';
-    g.fillStyle = call.by === 'tower' ? '#ffd84a' : '#9fe8ad';
-    g.fillText(call.by === 'tower' ? 'TOWER' : 'VIPER 16', 20, 30);
+    const [who, colour] = { tower: ['TOWER', '#ffd84a'], boom: ['BOOM 38', '#8fd0ff'] }[call.by] ?? ['VIPER 16', '#9fe8ad'];
+    g.fillStyle = colour;
+    g.fillText(who, 20, 30);
     g.fillStyle = '#fff';
     g.font = '32px sans-serif';
     let row = '', y = 78;

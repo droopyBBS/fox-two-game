@@ -18,6 +18,10 @@ function paintLeft(c) {
   c.panel(x, -0.565, 0.3, 0.165, 'FUEL SYSTEM');
   for (const [dx, z, t] of [[-0.085, -0.598, 'EXT TANKS'], [0, -0.598, 'CROSS FEED'], [0.085, -0.598, 'LINE CHECK'],
     [-0.085, -0.548, 'BOOST WING  L - R'], [0.05, -0.548, 'BOOST MAIN  L - R']]) c.text(t, x + dx, z, 0.0062);
+  c.text('CLOSE', -0.225, -0.592, 0.0055);
+  c.text('RCVR', -0.248, -0.542, 0.006);
+  c.text('OPEN', -0.225, -0.492, 0.0055);
+  c.text('OFF  RCVR LT  BRT', -0.235, -0.636, 0.0045);
   // Throttle panel: the slots are under the grips, the engine switches inboard.
   c.panel(x, -0.335, 0.3, 0.27, 'THROTTLES');
   c.text('ENG FUEL FLOW', -0.245, -0.452, 0.0058);

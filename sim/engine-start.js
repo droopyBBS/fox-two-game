@@ -5,6 +5,7 @@ import { F16 } from '../config/f16.js';
 import { STEPS_F18, APU, readyF18 } from './start-f18.js';
 import { STEPS_SU27, resetSu27, operateSu27, stepSu27, readySu27, lightsSu27 } from './start-su27.js';
 import { armament } from './arming.js';
+import { airRefuel } from './refuel-state.js';
 
 export const START = {
   jfsRpm: 25,        // % RPM the starter can hold the engine at
@@ -79,6 +80,7 @@ export function createStartup() {
   // The switches. MAIN PWR steps round OFF, BATT, MAIN PWR.
   function operate(id) {
     armament.operate(id); // MASTER ARM and LASER ARM keep their own state (sim/arming.js)
+    airRefuel.operate(id); // so does AIR REFUEL (sim/refuel-state.js)
     if (twin()) { operateTwin(id); return; }
     if (su()) { operateSu27(s, id, START); return; }
     if (id === 'master') s.master = (s.master + 1) % 3;
@@ -164,7 +166,7 @@ export function createStartup() {
   // Call every frame with the engine's power (0..100). An empty tank stops the engine.
   function burn(dt, power) {
     s.flow = ((s.lit ? 1 : 0) + (two() && s.e2.lit ? 1 : 0)) * fuelFlow(power) * F16.fuelPerEngine;
-    s.fuel = Math.max(0, s.fuel - (s.flow * dt) / 3600);
+    s.fuel = Math.max(0, airRefuel.fill(s.fuel, FUEL.capacity) - (s.flow * dt) / 3600); // fill: from a tanker
     if (s.fuel === 0) {
       s.lit = s.hot = s.e2.lit = false;
       s.flow = 0;

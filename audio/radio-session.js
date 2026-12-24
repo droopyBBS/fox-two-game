@@ -3,12 +3,14 @@ import { createTower } from './atc-logic.js';
 import { createRadio } from './radio.js';
 import { createVoice } from './voice.js';
 import { createRadioControl } from './radio-control.js';
+import { createBoomRadio } from './boom-logic.js';
 import { createRadioCaption } from '../ui/radio-caption.js';
 
 const NO_POWER = { by: 'pilot', text: 'RADIO HAS NO POWER: switch the generator on first' };
 
 export function createRadioSession(renderer, sound) {
   const tower = createTower();
+  const boom = createBoomRadio(); // the tanker's, when one is out
   const radio = createRadio(sound);
   const caption = createRadioCaption();
   let radioKey = false; // the desktop key, C
@@ -22,6 +24,7 @@ export function createRadioSession(renderer, sound) {
   function reset(onGround, cleared) {
     tower.reset(!onGround, cleared);
     radio.reset();
+    boom.reset();
   }
 
   // Call every frame. active: false while paused or crashed, which drops anything being said.
@@ -30,10 +33,13 @@ export function createRadioSession(renderer, sound) {
       const speaking = radioControl.update(!!hands.right?.thumbPress, radioKey);
       const asked = radio.busy() ? null : radioControl.take(); // waits for the radio to be free
       const powered = startup.lights().mainGen;
+      // Asked of the tanker or the tower: only one of them answers.
+      const toBoom = !!asked && boom.takes(asked.request, r);
       const calls = tower.step(dt, {
         r, complete: startup.complete(), powered,
-        request: asked?.request, throttle: controls.state.throttle, parked: controls.state.parked,
+        request: toBoom ? null : asked?.request, throttle: controls.state.throttle, parked: controls.state.parked,
       });
+      calls.push(...boom.step({ r, powered, request: toBoom ? asked.request : null }));
       if (asked && !powered) calls.push(NO_POWER); // the tower stays silent: say why
       if (asked?.say) calls.unshift(asked.say); // what was heard, shown first
       calls.push(...lines); // the instructor's

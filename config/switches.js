@@ -14,6 +14,8 @@ export const SWITCHES = [
   { id: 'flcsTest', at: consoleSpot('flcsTest'), hold: true, name: 'FLCS PWR TEST switch', use: 'Hold: tests flight control power' },
   { id: 'jfs', at: consoleSpot('jfs'), name: 'JFS switch', use: 'START 2 spins the engine up' },
   { id: 'master', at: consoleSpot('master'), name: 'MAIN PWR switch', use: 'OFF / BATT / MAIN PWR' },
+  // On the FUEL panel: opens the receptacle door behind the canopy (cockpit/refuel-door.js).
+  { id: 'airRefuel', at: consoleSpot('airRefuel'), name: 'AIR REFUEL switch', use: 'OPEN / CLOSE the socket door' },
   // On the left wall behind the throttle. Drawn by cockpit/canopy-lever.js.
   { id: 'canopy', at: [-0.405, -0.425 - COCKPIT.seatDrop, -0.04], wall: true, name: 'CANOPY lever', use: 'Works once the start is done' },
   // Arming, on the panel left of the left screen (drawn by cockpit/arm-switches.js).

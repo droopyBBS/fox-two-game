@@ -14,6 +14,7 @@ import { createCatapultSound } from './catapult-sound.js';
 import { createWreckBoomSound } from './wreck-boom-sound.js';
 import { createCountermeasureSound } from './countermeasure-sound.js';
 import { createRwrSound } from './rwr-sound.js';
+import { createRefuelSound } from './refuel-sound.js';
 import { CM } from '../config/countermeasures.js';
 
 const V = AUDIO.volume;
@@ -78,6 +79,7 @@ export function createSound() {
       wreckBoom: createWreckBoomSound(context, master, noiseSource, V.wreckBoom),
       countermeasure: createCountermeasureSound(context, master, noiseSource, CM.volume),
       rwr: createRwrSound(context, master, V.rwr), // a warning: in your headset, not through the canopy
+      refuel: createRefuelSound(context, master, noiseSource, V.refuel), // knocks through the airframe
       master,
       engine: createEngineSound(context, master, noiseSource, V.engine, V.afterburner),
       wind: channel(noiseSource(), 'bandpass', 900, master), // the air over the canopy, not muffled with the rest
@@ -123,6 +125,7 @@ export function createSound() {
     const still = !!data.missilesQuiet; // paused, crashed or ejected
     parts.start.update(still ? 0 : Math.max(data.jfs ? 1 : 0, data.lit ? open : 0), data.spool ?? 1, data.lit);
     parts.rwr.update(!!data.missileWarning);
+    parts.refuel.update(still);
     if (now < voiceUntil || now < hornUntil || data.missileWarning) parts.engine.duck(); // warnings are heard over the engine
     if (data.touchdown) parts.engine.thump();
     parts.engine.update(data);

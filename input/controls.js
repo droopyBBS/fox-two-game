@@ -125,7 +125,7 @@ export function createControls() {
 
     const axis = (plus, minus) => (keys.has(plus) ? 1 : 0) - (keys.has(minus) ? 1 : 0);
 
-    const eject = ejectHandle.update(hands, keys, dt, { left: !!throttleGrab, right: !!stickGrab });
+    const eject = ejectHandle.update(hands, keys, dt, { left: !!throttleGrab || !!left?.card, right: !!stickGrab || !!right?.card });
     inReach.eject = eject.inReach || eject.held;
     if (eject.fire) state.eject = true;
 

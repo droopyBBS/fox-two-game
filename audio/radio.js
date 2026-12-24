@@ -8,6 +8,7 @@ export function createRadio(sound) {
   let queue = [];
   let current = null;      // { call, left seconds, source }
   let gap = 0;
+  const meta = (item) => (typeof item === 'string' ? CALLS[item] : item);
 
   function load(context) {
     loading = true;
@@ -20,25 +21,43 @@ export function createRadio(sound) {
     }
   }
 
-  // item: a key of CALLS, or words to show with no recording.
+  // The part of a clip that has sound in it, [from, seconds]: chained pieces would drag otherwise.
+  function spoken(clip) {
+    const samples = clip.getChannelData(0);
+    let first = 0, last = samples.length - 1;
+    while (first < last && Math.abs(samples[first]) < 0.01) first++;
+    while (last > first && Math.abs(samples[last]) < 0.01) last--;
+    const from = Math.max(0, first / clip.sampleRate - 0.02);
+    return [from, Math.min(clip.duration, last / clip.sampleRate + 0.08) - from];
+  }
+
+  // item: a key of CALLS, or { text, by, clips } to chain clips, or words to show with no recording.
   function start(item, output) {
-    const call = typeof item === 'string' ? CALLS[item] : item;
-    const clip = clips[item];
-    let source = null;
-    if (clip && output) {
+    const call = meta(item);
+    const parts = (call.clips ?? [item]).map((id) => clips[id]);
+    const whole = parts.every(Boolean); // with a piece missing, the caption only
+    const sources = [];
+    let length = 0;
+    if (whole && output) {
       const { context, master } = output;
-      source = context.createBufferSource();
-      source.buffer = clip;
       const band = context.createBiquadFilter();
       band.type = 'bandpass';
       band.frequency.value = 1600;
       band.Q.value = 0.8;
       const gain = context.createGain();
       gain.gain.value = AUDIO.volume.radio;
-      source.connect(band).connect(gain).connect(master);
-      source.start();
+      band.connect(gain).connect(master);
+      for (const clip of parts) {
+        const [from, seconds] = call.by === 'boom' ? spoken(clip) : [0, clip.duration];
+        const source = context.createBufferSource();
+        source.buffer = clip;
+        source.connect(band);
+        source.start(context.currentTime + length, from, seconds);
+        sources.push(source);
+        length += seconds;
+      }
     }
-    current = { call, source, left: clip ? clip.duration : 3 };
+    current = { call, sources, left: length || (whole ? parts.reduce((sum, clip) => sum + clip.duration, 0) : 3) };
   }
 
   // Call every frame while not paused. hold: wait, because a warning is speaking.
@@ -51,7 +70,13 @@ export function createRadio(sound) {
     }
     // A new instructor line replaces one still waiting: the pilot has moved on.
     if (say.some((id) => CALLS[id]?.by === 'coach')) queue = queue.filter((id) => CALLS[id]?.by !== 'coach');
-    queue.push(...say);
+    for (const item of say) {
+      // A newer distance makes a waiting one stale; a wave off or breakaway jumps the queue.
+      const { quick, urgent } = meta(item);
+      if (quick || urgent) queue = queue.filter((other) => !meta(other).quick);
+      if (urgent) queue.unshift(item);
+      else queue.push(item);
+    }
     if (current) {
       current.left -= dt;
       if (current.left <= 0) {
@@ -60,7 +85,8 @@ export function createRadio(sound) {
       }
     } else {
       gap -= dt;
-      if (queue.length && gap <= 0 && !hold) {
+      // Distance calls follow hard on whatever came before.
+      if (queue.length && gap <= (meta(queue[0]).quick ? 0.5 : 0) && !hold) {
         sound.click(); // key the microphone
         start(queue.shift(), output);
       }
@@ -69,7 +95,7 @@ export function createRadio(sound) {
   }
 
   function reset() {
-    current?.source?.stop();
+    current?.sources.forEach((source) => source.stop());
     current = null;
     queue = [];
     gap = 0;

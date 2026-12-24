@@ -14,6 +14,7 @@ import { PAINT } from '../cockpit/exterior-shapes.js';
 import { circling, BANK, clock } from '../sim/traffic.js';
 import { kills } from '../sim/kills.js';
 import { sky } from '../sim/sky.js';
+import { airRefuel } from '../sim/refuel-state.js';
 
 // One jet, with the pilot's eye at the origin. Its shapes are built once and shared by the copies.
 // tipMissiles: false leaves out the wingtip missiles: the player's jet hangs its own from the loadout.
@@ -62,11 +63,17 @@ export function createTraffic() {
       jet.rotation.set(0, -at.heading, -BANK); // right wing down, into the turn
     });
   }
+  // The tanker, for the radar only. It comes after the jets, so its number is one no weapon takes
+  // (they all stop at sky.count()), and it keeps its place in the list when there is none.
+  function tankerMark() {
+    const t = airRefuel.info?.tanker;
+    return t ? { north: t.north, east: t.east, altitude: t.altitude, heading: THREE.MathUtils.radToDeg(t.heading), down: false } : { down: true };
+  }
   // Where the targets are now, for the radar.
-  const targets = () => Array.from({ length: sky.count() }, (_, i) => {
+  const targets = () => [...Array.from({ length: sky.count() }, (_, i) => {
     const at = sky.at(i, seconds);
     return { ...at, heading: THREE.MathUtils.radToDeg(at.heading), down: kills.isDown(i, seconds) };
-  });
+  }), tankerMark()];
   update(0);
 
   return { group, update, targets };

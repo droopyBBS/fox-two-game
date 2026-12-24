@@ -65,9 +65,10 @@ function solve(a, b) {
 }
 
 // Back to the start, flying level and heading north.
-export function reset(aircraft, altitude = aircraft.startAltitude) {
+// calibrated: airspeed in m/s, if not the usual one for a start.
+export function reset(aircraft, altitude = aircraft.startAltitude, calibrated = F16.startSpeed) {
   aircraft.startAltitude = altitude;
-  const speed = trueFromCalibrated(F16.startSpeed, altitude);
+  const speed = trueFromCalibrated(calibrated, altitude);
   const t = trim(altitude, speed);
   const s = aircraft.state;
   s.fill(0);

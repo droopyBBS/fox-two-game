@@ -22,6 +22,9 @@ import { buildA10HudFrame, addA10Mirrors, createA10HudTint } from './hud-frame.j
 import { createA10Instruments } from './instruments.js';
 import { createA10Displays } from './mfcd.js';
 import { createA10Pod } from './pod.js';
+import { createA10RefuelDoor } from './refuel-door.js';
+import { createA10RefuelLights } from './refuel-lights.js';
+import { createA10SlipwayLights } from './slipway-lights.js';
 
 const nothing = () => ({ group: new THREE.Group(), update: () => {} });
 
@@ -69,6 +72,10 @@ export function createA10Cockpit() {
   };
   const wheels = createA10Gear();
   const pod = createA10Pod(); // the targeting pod, on the right wing
+  const refuelDoor = createA10RefuelDoor(paint);
+  // The three status lights on the canopy bow, and the night lamps outside, fed together.
+  const statusLights = createA10RefuelLights(), nightLights = createA10SlipwayLights(paint);
+  const refuelLights = { update(powered) { statusLights.update(powered); nightLights.update(powered); } };
   // The main wheels are not part of the wing meshes: take one away with a torn-off gear or a wing that
   // came off (wingL or wingR 1; a dug-in wing, 2, stays on).
   const surfaces = {
@@ -80,7 +87,7 @@ export function createA10Cockpit() {
       wheels.mains[1].visible = !state?.gearOff && state?.wingR !== 1;
     },
   };
-  cockpit.add(stickPivot, lever, housing, gearLever.group, canopyLever.group, switches.group, dials.group, displays.group, wheels.group, fans.group, pod);
+  cockpit.add(stickPivot, lever, housing, gearLever.group, canopyLever.group, switches.group, dials.group, displays.group, wheels.group, fans.group, pod, refuelDoor.group, statusLights.group, nightLights.group);
 
   const pilot = createPilot(stickPivot, lever);
   pilot.group.position.y = -COCKPIT.pilotDrop;
@@ -90,7 +97,7 @@ export function createA10Cockpit() {
 
   cockpit.userData = {
     wings, surfaces, brakes: nothing(), stickPivot, stickGrip, lever, throttleGrip, pilot, gearLever, wheels,
-    flame: nothing(), nozzle: fans, screens: {}, switches, checklist, fuel: glass, hood, canopyLever, glass,
+    flame: nothing(), nozzle: fans, screens: {}, switches, checklist, fuel: glass, hood, canopyLever, glass, refuelDoor, refuelLights,
   };
   return cockpit;
 }

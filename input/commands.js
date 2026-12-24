@@ -6,6 +6,9 @@ import { loadout } from '../sim/loadout.js';
 import { tgp } from '../sim/tgp.js';
 import { ARMING } from '../config/arming.js';
 import { FIGHT } from '../config/fight.js';
+import { REFUEL } from '../config/refuel.js';
+import { CARD } from '../config/card.js';
+import { airframe as jetNow } from '../sim/airframe.js';
 import { skill } from '../sim/bandit-pilot.js';
 
 // A hold, so a bump while working the rudder does not pause the flight.
@@ -36,14 +39,16 @@ export function createCommands({ renderer, menu, flight, sound, outside, switche
     else if (code === 'KeyR') flight.restart();
     else if (code === 'KeyI') switches.ask();
     else if (ARMING.keys[code] && F16.armSwitches) switches.press(ARMING.keys[code]); // MASTER ARM and LASER ARM (F-16)
+    else if (code === 'KeyH' && REFUEL.jets[jetNow()]) switches.press('airRefuel'); // the AIR REFUEL switch
     else if (code === 'KeyC') talk();
+    else if (code === CARD.key) switches.flipCard(); // the checklist card, over
     else if (code === 'KeyO') tgp.cycleView(); // the pod's WIDE and NARO
     else if (code === 'KeyV' && !renderer.xr.isPresenting) outside.toggle();
   }
 
   // A row chosen on the menu.
   const FIGHTS = Object.keys(FIGHT.starts);
-  const STARTS = ['quick', 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'high', 'low', ...FIGHTS, 'fightAgain', 'leaveFight'];
+  const STARTS = ['quick', 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', 'high', 'low', ...FIGHTS, 'fightAgain', 'leaveFight'];
   const BEGINNER = ['easy', 'lessonFly', 'lessonStart']; // easy flying, with or without a lesson
   function choose(id) {
     if (STARTS.includes(id) || BEGINNER.includes(id)) {
@@ -52,6 +57,7 @@ export function createCommands({ renderer, menu, flight, sound, outside, switche
     }
     // What the picked jet cannot do is flown in the F-16 (config/airframes.js).
     if (((id === 'carrier' || id === 'trap') && !F16.carrier) || (id === 'lessonFly' && !F16.lessons) || (id === 'bombing' && !F16.bombs)) airframe?.choose('f16');
+    if (id === 'refuel' && !REFUEL.jets[jetNow()]) airframe?.choose('f16');
     if (id === 'easy' || id === 'lessonFly') flight.restart(F16.quickStartAltitude);
     if (id === 'lessonFly') tutorial.start('fly');
     if (id === 'lessonStart') {
@@ -59,7 +65,7 @@ export function createCommands({ renderer, menu, flight, sound, outside, switche
       flight.restart('hangar');
       tutorial.start('startUp');
     }
-    if (['hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing'].includes(id)) flight.restart(id);
+    if (['hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel'].includes(id)) flight.restart(id);
     if (id === 'high') flight.restart(F16.startAltitude);
     if (id === 'low') flight.restart(F16.lowAltitude);
     if (id === 'quick') flight.restart(F16.quickStartAltitude);

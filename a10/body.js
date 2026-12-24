@@ -47,7 +47,8 @@ function gun(solids) {
 
 function details(solids) {
   // Refuelling slot ahead of the windscreen.
-  solids.add(block(0.14, 0.01, 0.32), P.dark, [0, between(A10.body, -1.95)[2] + 0.004, -1.95], [-0.3, 0, 0]);
+  const slip = A10.slipway; // its door is a10/refuel-door.js
+  solids.add(block(slip.width, 0.01, slip.length), P.dark, [0, between(A10.body, slip.z)[2] + 0.004, slip.z], [-0.3, 0, 0]);
   // Blade aerials on the spine and belly, and the lights.
   for (const [z, y, h] of [[2.7, -0.02, 0.22], [5.6, -0.2, 0.18]]) solids.add(block(0.015, h, 0.14), P.dark, [0, y, z], [0.4, 0, 0]);
   for (const [z, y] of [[0.9, -1.88], [7.2, -1.9]]) solids.add(block(0.015, 0.18, 0.12), P.dark, [0, y, z], [-0.4, 0, 0]);

@@ -6,6 +6,7 @@ import { createFinger } from './finger.js';
 import { TGP } from '../config/tgp.js';
 import { groundAsk, groundKey } from './pod-input.js';
 import { reachable, headedFor } from './gear-first.js';
+import { createCardGrab } from './card-grab.js';
 
 const FINGERS = 0.04;    // how far ahead of the grip an open glove's fingertips are
 const CLEAR = 0.07;      // pointing this near something to touch, the squeeze is not for the gear
@@ -18,6 +19,7 @@ const point = (item) => new THREE.Vector3(...item.at);
 // claimAsk: something else that B may be for (locking a plane). True if it took the press.
 export function createSwitchInput({ camera, renderer, cockpit, onOperate, claimAsk }) {
   const fingers = { left: createFinger(), right: createFinger() };
+  const card = createCardGrab(() => cockpit.userData.checklist?.group);
   const holding = { left: null, right: null, mouse: null };
   let bDown = false, down = null, asked = null, tapped = null;
   const touching = { left: null, right: null };
@@ -81,15 +83,16 @@ export function createSwitchInput({ camera, renderer, cockpit, onOperate, claimA
   // busy: hands already holding the stick or throttle. Returns what is going on this frame.
   function update(hands, busy) {
     let inReach = null;
+    const holdsCard = card.update(hands, busy); // that hand works nothing else
     for (const side of ['left', 'right']) {
       const hand = hands[side];
       // Grip squeezed on nothing: the index finger is out, and touching a switch works it.
-      const pointing = !!hand?.squeeze && !busy[side];
+      const pointing = !!hand?.squeeze && !busy[side] && holdsCard !== side;
       if (!pointing) {
         holding[side] = null;
         fingers[side](null);
       }
-      if (!hand || busy[side]) continue;
+      if (!hand || busy[side] || holdsCard === side) continue;
       hand.pointing = pointing; // so the glove is drawn pointing
       if (pointing) fingertip(hand, side === 'left' ? -1 : 1, tip);
       else tip.copy(hand.aim.direction).multiplyScalar(FINGERS).add(hand.position);
@@ -128,5 +131,5 @@ export function createSwitchInput({ camera, renderer, cockpit, onOperate, claimA
   }
 
   // press: work a switch from a desktop key, as a touch would.
-  return { update, ask, press: onOperate };
+  return { update, ask, press: onOperate, flipCard: card.flip };
 }

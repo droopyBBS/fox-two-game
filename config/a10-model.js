@@ -13,6 +13,18 @@ export const A10 = {
   // The hole in the top of the fuselage for the canopy: front, back, half width.
   opening: { front: -1.3, back: 1.55, half: 0.47 },
 
+  // The fuel receptacle's slipway on top of the nose: z of its middle, its length and width.
+  slipway: { z: -1.95, length: 0.32, width: 0.14, swing: 0.3, seconds: 1.5 }, // swing: radians the door's front drops
+  // The night refuelling lights (a10/slipway-lights.js), worked by the RCVR LT knob: a lamp each side of
+  // the slipway and a floodlight on the spine for the nacelles. Which lights exist is from the DCS A-10C
+  // manual; places, colour and strength are estimates.
+  rcvrLight: {
+    levels: [0, 0.45, 1], // the knob's positions in turn: OFF, DIM, BRT
+    colour: 0xfff0c8, glassOff: 0x30343a, lensDay: 0.25, // lensDay: how bright the lamps look by day
+    lampOut: 0.035, // metres from the slipway's edge
+    pool: { width: 0.7, length: 0.8, reach: 0.17, power: 0.13 }, // the lit patch of nose
+    flood: { z: 3.2, reach: 6, wrap: 0.35, power: 0.1 },        // z: where it sits on the spine
+  },
   // Fuselage cross-sections: [z, halfWidth, top, bottom, boxiness]. Boxiness 2 is an oval, more is squarer.
   body: [
     [-3.36, 0.2, -1.05, -1.5, 2], [-3.15, 0.38, -0.92, -1.58, 2.2], [-2.6, 0.55, -0.74, -1.66, 2.4],

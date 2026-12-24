@@ -34,6 +34,8 @@ export const ENGINE = {
 // On the canopy bow: the G meter and standby compass, and the three angle-of-attack lamps.
 export const ON_SPEED = [6.5, 10.5]; // degrees of angle of attack that light the middle lamp
 export const BOW = { gMeter: [-0.2, 0.125, -0.665], compass: [0.2, 0.125, -0.665], indexer: [-0.142, -0.075, -0.695] };
+// The three refuelling lights, in their hood under the standby compass on the right of the canopy bow.
+export const REFUEL_LIGHTS = [0.2, 0.06, -0.665];
 export const UFC = { x: 0, y: -0.268, z: -0.7, width: 0.236, height: 0.044, knobX: 0.106 };
 
 const gearPlate = { x: -0.318, y: -0.565, z: PANEL + 0.006 };
@@ -65,7 +67,7 @@ export const A10_LAYOUT = {
     scale: [0.38, 0.38],
   },
 
-  // knob: drawn as a turning knob. wheel: the HUD brightness. wall: the canopy switch.
+  // knob: drawn as a turning knob. dial: one standing on a console. wheel: the HUD brightness. wall: the canopy switch.
   switches: [
     // Left console: the emergency flight control panel, and the throttle panel's APU switch.
     { id: 'flcsTest', at: [-0.245, LEVER, -0.15], hold: true, name: 'FLCS PWR TEST switch', use: 'Hold: tests flight control power' },
@@ -75,6 +77,10 @@ export const A10_LAYOUT = {
     { id: 'hmcs', at: [0.37, LEVER, -0.1], name: 'Helmet display (HMCS) switch', use: 'Symbols and target boxes' },
     // Right side, forward, up on the sill.
     { id: 'canopy', at: [0.43, -0.655, -0.43], wall: true, name: 'CANOPY switch', use: 'Works once the start is done' },
+    // Left console, fuel system panel: the receiver (slipway door) lever. Back is OPEN, forward CLOSE.
+    { id: 'airRefuel', at: [-0.225, LEVER, -0.542], lever: true, name: 'RCVR door lever (fuel panel)', use: 'OPEN (back) / CLOSE the slipway' },
+    // The same panel: RCVR LT, a touch steps it OFF, DIM, BRT (a10/slipway-lights.js). dial: a knob on a console.
+    { id: 'rcvrLt', at: [-0.235, TOP + 0.014, -0.618], dial: true, name: 'RCVR LT knob (fuel panel)', use: 'OFF / DIM / BRT: slipway and spine lights' },
     // Front panel and up-front controller.
     { id: 'mfd', at: [0.161, -0.489, OUT + 0.006], knob: true, name: 'MFCD power knob (DAY / NT / OFF)', use: 'Both colour displays' },
     { id: 'ufc', at: [UFC.knobX, UFC.y, UFC.z + 0.022], knob: true, name: 'UFC brightness knob', use: 'Up-front controller' },

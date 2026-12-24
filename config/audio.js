@@ -29,7 +29,7 @@ export const AUDIO = {
   // The touchdown (volume.landing), times that: the tyres' slap (how loud, the highest heard in Hz,
   // how long in seconds) and the airframe's creaks.
   landing: { slap: 7, slapTop: 2200, slapTime: 0.22, creak: 10 },
-  volume: { master: 0.8, engine: 0.85, afterburner: 1, wind: 0.4, horn: 0.18, voice: 1.0, gear: 0.3, start: 0.12, radio: 1.0, eject: 0.9, landing: 0.25, gun: 0.5, missile: 1.0, crash: 0.5, breaking: 0.5, flyby: 1.0, catapult: 0.6, wreckBoom: 1.2, rwr: 0.7 },
+  volume: { master: 0.8, engine: 0.85, afterburner: 1, wind: 0.4, horn: 0.18, voice: 1.0, gear: 0.3, start: 0.12, radio: 1.0, eject: 0.9, landing: 0.25, gun: 0.5, missile: 1.0, crash: 0.5, breaking: 0.5, flyby: 1.0, catapult: 0.6, wreckBoom: 1.2, rwr: 0.7, refuel: 0.35 },
   stall: {
     alpha: 22, alphaKnots: 220,     // very high angle of attack while not fast
     slowKnots: 130,                 // too slow at any attitude
