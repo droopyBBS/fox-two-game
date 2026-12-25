@@ -5,6 +5,7 @@ import { F16 } from '../config/f16.js';
 import { GUN } from '../config/gun.js';
 import { turn } from './hitbox.js';
 import { heightAt } from './terrain.js';
+import { attack, defend } from './bandit-moves.js';
 
 const G = 9.80665;
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -79,28 +80,35 @@ export function recover(me, g) {
 // Returns { pitch, roll, yaw, throttle, speedBrake }.
 export function fly(me, him, S, memory, time) {
   const g = geometry(me, him);
-  let aim, most = S.g, throttle = 1, speedBrake = false;
-  const behindMe = geometry(him, me); // how he sees me
-  const threatened = behindMe.tail < 1.1 && behindMe.off < 0.6 && g.range < 2500;
-
-  if (g.range < S.gunRange * 1.4 && g.tail < 1.3) {
-    aim = gunPoint(me, him); // saddled: track for the gun
-  } else {
-    const lead = clamp(g.range / 500, 0, 3);
-    aim = [0, 1, 2].map((k) => him.p[k] + him.v[k] * lead * 0.6);
-  }
-  // Behind and closing fast: slow down rather than shoot past.
-  const closing = -(g.to[0] * (him.v[0] - me.v[0]) + g.to[1] * (him.v[1] - me.v[1]) + g.to[2] * (him.v[2] - me.v[2])) / -(g.range || 1);
-  const closure = -closing;
-  if (g.tail < 0.8 && g.off < 0.8 && g.range < 900 && closure > 40) { throttle = 0.35; speedBrake = closure > 90; }
-  if (me.speed < 150) throttle = 1; // never let it get slow
-  let d = [aim[0] - me.p[0], aim[1] - me.p[1], aim[2] - me.p[2]];
-  // You are on its tail: a hard turn, and the better pilots keep changing the plane of it.
+  const behindMe = geometry(him, me); // how you see it
+  const threatened = behindMe.tail < 1.2 && behindMe.off < 0.7 && g.range < 1800 && g.off > 1.2;
+  const closure = g.range > 1 ? -(g.to[0] * (him.v[0] - me.v[0]) + g.to[1] * (him.v[1] - me.v[1]) + g.to[2] * (him.v[2] - me.v[2])) / g.range : 0;
+  let most = S.g, throttle = 1, speedBrake = false, d;
   if (threatened) {
-    const phase = Math.floor(time / 3.5) % 2 ? 1 : -1;
-    d = [d[0], d[1], d[2] + phase * S.jink * length(d) * 0.6];
-    throttle = 1;
+    ({ d, throttle, speedBrake } = defend(me, him, g, S, memory, time));
+  } else if (g.range < S.gunRange * 1.4 && g.tail < 1.3 && g.off < 1) {
+    memory.move = null;
+    memory.stuck = time;
+    const aim = gunPoint(me, him); // saddled: track for the gun
+    d = [aim[0] - me.p[0], aim[1] - me.p[1], aim[2] - me.p[2]];
+  } else {
+    ({ d } = attack(me, him, g, S, memory, time));
+    // Keep its speed up: a jet that pulls all it can soon cannot turn at all.
+    if (me.speed < FIGHT.tactics.slow) most = Math.min(S.g, S.sustain);
   }
+  // A jet turns tightest near one speed: in a close fight it holds that, not flat out.
+  const over = me.speed - FIGHT.tactics.corner;
+  if (g.range < 2500 && over > 0 && !speedBrake) {
+    throttle = Math.min(throttle, over > 25 ? 0.3 : 0.75);
+    speedBrake = over > 50;
+  }
+  // Behind and closing fast: go high and slow down rather than shoot past.
+  if (g.tail < 0.8 && g.off < 0.8 && g.range < 900 && closure > 40) {
+    throttle = 0.35;
+    speedBrake = closure > 90;
+    d[2] -= length(d) * 0.25;
+  }
+  if (me.speed < 150) throttle = 1; // never let it get slow
   // About to run into you: go to its right and high. closure is how fast the gap shrinks.
   if (closure > 0 && g.range < FIGHT.avoid.range + closure * FIGHT.avoid.seconds && g.off < 1) {
     const aside = Math.max(g.range * 0.7, 150) / (Math.hypot(me.v[0], me.v[1]) || 1);

@@ -1,7 +1,7 @@
 // Missile sounds, all loud: the seeker's growl and tone (AIM-9) or lock call (AIM-120) when a missile is
 // ready to fire (a woman's voice saying "Lock" every few seconds), the clunk and hiss of the launch rack, the roar when the motor lights, the
-// steady rocket noise while one burns near you, and the boom where a bomb hits. A missile bursting is
-// silent (user's wish: its falling pitch sounded like slow motion). A bomb leaving the rack only clunks.
+// steady rocket noise while one burns near you. Explosions are not here: missile bursts and bombs are
+// far-off booms (sim/booms.js). A bomb leaving the rack only clunks.
 // level is the volume setting (config/audio.js, volume.missile).
 import { LOCK_CALL, SEEKER_SOUND, MISSILES } from '../config/missile.js';
 import { createSu27Tone } from './su27-tone.js';
@@ -85,7 +85,7 @@ export function createMissileSound(context, master, noise, level) {
 
   const su27Tone = createSu27Tone(context, out, level); // the Su-27's own lock and launch beeps
 
-  let launches = 0, ignitions = 0, booms = 0, releases = 0;
+  let launches = 0, ignitions = 0, releases = 0;
   // w: the weapon readings from weapon-flight.js status(). paused: nothing is moving.
   // powered: the engine is running, without which the seeker says nothing.
   function update(w, paused, powered = true) {
@@ -99,12 +99,11 @@ export function createMissileSound(context, master, noise, level) {
       if (now - lastCall >= LOCK_CALL.every) { lastCall = now; say(); }
     } else lastCall = -Infinity;
     burnGain.gain.setTargetAtTime(paused ? 0 : level * 2.2 * (w?.roar ?? 0), now, 0.05);
-    if (!w || paused) { launches = w?.launches ?? launches; ignitions = w?.ignitions ?? ignitions; booms = w?.booms ?? booms; releases = w?.releases ?? releases; return; }
+    if (!w || paused) { launches = w?.launches ?? launches; ignitions = w?.ignitions ?? ignitions; releases = w?.releases ?? releases; return; }
     if (w.launches > launches) bang({ gain: 2.2, low: 300, high: 3500, decay: 0.5, thump: 2.2 }); // the rack: whump and hiss
     if (w.releases > releases) bang({ gain: 0.6, low: 120, high: 500, decay: 0.18, thump: 2 }); // a bomb: the hooks letting go
     if (w.ignitions > ignitions) bang({ gain: 3.5, low: 250, high: 6000, decay: 1.8, thump: 1.8 }); // the motor lights
-    if (w.booms > booms) bang({ gain: 4 * (0.3 + w.boomLevel), low: 90, high: 2500, decay: 2.4, thump: 3 * (0.3 + w.boomLevel) }); // a burst
-    launches = w.launches; ignitions = w.ignitions; booms = w.booms; releases = w.releases;
+    launches = w.launches; ignitions = w.ignitions; releases = w.releases;
   }
   return { update };
 }

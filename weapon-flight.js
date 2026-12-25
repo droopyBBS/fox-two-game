@@ -19,6 +19,7 @@ import { createBombFlight } from './bomb-flight.js';
 import { armament } from './sim/arming.js';
 import { GBU12 } from './config/gbu12.js';
 import { shake } from './ui/vibration.js';
+import { booms } from './sim/booms.js';
 import { su27Wcs } from './sim/su27-wcs.js';
 
 const ORDER = ['gun', 'aim9', 'aim120', 'gbu12'];
@@ -32,7 +33,7 @@ export function createWeaponFlight(world, plane) {
   const ground = createGroundTargetView(world); // the parked column, by any weapon
   const bombs = createBombFlight(world);
   const bursts = [];
-  let thud = null; // a wreck's distant boom that has just arrived, for the sound
+  let thud = null; // a distant boom that has just arrived, for the sound
   let groundWas = false; // ground mode on the last step
   let stores = null; // the missiles on the wings, for the jet picked now
   let storesFor = '';
@@ -50,7 +51,7 @@ export function createWeaponFlight(world, plane) {
   let seen = null;   // the target the picked missile would go for, or null
   let cue = '';
   let launches = 0;
-  const heard = { releases: 0, ignitions: 0, booms: 0, boomLevel: 0, roar: 0 }; // what the sound needs: counts, and how near
+  const heard = { releases: 0, ignitions: 0, roar: 0 }; // what the sound needs: counts, and how near
 
   // The jet number the picked missile would be fired at, or null.
   function aim(own) {
@@ -118,13 +119,15 @@ export function createWeaponFlight(world, plane) {
       const out = missiles.step(dt, clock.seconds, lock());
       if (F16.wcs === 'su27') su27Wcs.watch(missiles.flying(), lock());
       bursts.push(...out.bursts);
+      const ears = [own.north, own.east, own.up];
       const away = (p) => Math.hypot(p[0] - own.north, p[1] - own.east, p[2] - own.up);
+      for (const p of out.bursts) booms.add('missile', p, ears, clock.seconds);
       const bomb = bombs.step(dt, own, input.fire, free, weapon === 'gbu12', clock.seconds);
       if (bomb.released) {
         heard.releases++; // the rack's clunk: a bomb has no motor, so no launch sound
         shake(GBU12.shake.seconds, GBU12.shake.strength);
       }
-      for (const p of bomb.impacts) { heard.booms++; heard.boomLevel = Math.max(0.35, 1 / (1 + away(p) / 1200)); }
+      for (const p of bomb.impacts) booms.add('bomb', p, ears, clock.seconds);
       for (const p of out.ignited) {
         heard.ignitions++;
         if (away(p) < 60) shake(MISSILES.shake.ignite.seconds, MISSILES.shake.ignite.strength); // the motor lights close to you
@@ -140,7 +143,8 @@ export function createWeaponFlight(world, plane) {
     draw(dt, surfaces) {
       view.update(dt, missiles.flying(), bursts);
       bombs.draw(dt);
-      thud = wrecks.update(clock.seconds);
+      wrecks.update(clock.seconds);
+      thud = booms.take(clock.seconds);
       ground.update(clock.seconds);
       bursts.length = 0;
       hang();
@@ -151,6 +155,6 @@ export function createWeaponFlight(world, plane) {
     status, // for the HUD and the seeker sound
     takeThud: () => { const was = thud; thud = null; return was; },
     // bombing: this is the "Bombing run" start, which hangs bombs on for the flight. lend: a fight's stores.
-    reset(bombing = false, lend = null) { const kind = bombing ? 'bombing' : lend ? 'fight' : null; if (kind !== lentFor) loadout.lend(null); lentFor = kind; loadout.lend(bombing ? GBU12.lend[airframe()] : lend, airframe()); tgp.reset(); mfdPages.reset(); su27Wcs.reset(); bombs.reset(); groundWas = false; missiles.reset(); view.clear(); wrecks.clear(); thud = null; ground.clear(); bursts.length = 0; weapon = 'gun'; launches = 0; Object.assign(heard, { releases: 0, ignitions: 0, booms: 0, boomLevel: 0, roar: 0 }); triggerWas = cycleWas = false; seen = null; },
+    reset(bombing = false, lend = null) { const kind = bombing ? 'bombing' : lend ? 'fight' : null; if (kind !== lentFor) loadout.lend(null); lentFor = kind; loadout.lend(bombing ? GBU12.lend[airframe()] : lend, airframe()); tgp.reset(); mfdPages.reset(); su27Wcs.reset(); bombs.reset(); groundWas = false; missiles.reset(); view.clear(); wrecks.clear(); booms.clear(); thud = null; ground.clear(); bursts.length = 0; weapon = 'gun'; launches = 0; Object.assign(heard, { releases: 0, ignitions: 0, roar: 0 }); triggerWas = cycleWas = false; seen = null; },
   };
 }

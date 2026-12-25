@@ -19,6 +19,7 @@ import { createShotEffects } from './world/shot-effects.js';
 import { createMissileView } from './world/missile-view.js';
 import { createBanditView } from './world/bandit-view.js';
 import { shake } from './ui/vibration.js';
+import { booms } from './sim/booms.js';
 
 const DAMAGE_NOTES = ['HIT', 'HIT: ENGINE DAMAGE', 'HIT: FLIGHT CONTROLS DAMAGED', 'ON FIRE: EJECT', ''];
 
@@ -204,6 +205,8 @@ export function createFightFlight(world) {
         tracers.update(dt, gun.bullets(), { hits });
         hits.length = 0;
         missileView.update(dt, missiles.flying(), bursts);
+        const ears = [world.position.z, -world.position.x, -world.position.y]; // the pilot, even after ejecting
+        for (const at of bursts) booms.add('missile', at, ears, clock.seconds); // weapon-flight.js plays them
         bursts.length = 0;
       }
       counter.draw(dt);

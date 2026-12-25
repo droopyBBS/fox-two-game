@@ -14,8 +14,8 @@ import { createCatapultSound } from './catapult-sound.js';
 import { createWreckBoomSound } from './wreck-boom-sound.js';
 import { createCountermeasureSound } from './countermeasure-sound.js';
 import { createRwrSound } from './rwr-sound.js';
-import { createRefuelSound } from './refuel-sound.js';
 import { createHearing } from './hearing.js';
+import { createRefuelSound } from './refuel-sound.js';
 import { CM } from '../config/countermeasures.js';
 
 const V = AUDIO.volume;
@@ -117,8 +117,8 @@ export function createSound() {
     oscillator.stop(start + length + 0.02);
   }
 
-  // data: { power 0..100, knots, speedBrake, gearMoving, gearLocked, canopyMoving, canopyArrived, canopyOpen 0..1, stall, pullUp }. Call every frame.
-  // vision: what G is doing to the pilot (sim/g-load.js), or null.
+  // data: { power 0..100, knots, speedBrake, gearMoving, gearLocked, canopyMoving, canopyArrived, canopyOpen 0..1, stall, pullUp }.
+  // vision: what G is doing to the pilot (sim/g-load.js), or null. Call every frame.
   function update(data, vision) {
     if (!parts || context.state !== 'running') return;
     const now = context.currentTime;

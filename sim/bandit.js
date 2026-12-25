@@ -103,6 +103,7 @@ export function createBandit() {
       const flare = !!reacting && (time - threat.since - S.react) % 1.2 < 0.1;
       return { gun, missile, flare };
     },
+    move: () => ({ name: memory.move, until: memory.until }), // its defensive move just now
     heat: () => (lever > 0.8 ? 'ab' : lever < 0.25 ? 'idle' : 'mil'),
     burner: () => lever > 0.8,
   };

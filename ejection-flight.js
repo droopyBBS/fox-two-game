@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as sim from './sim/flight.js';
 import { createSeat, underRoof } from './sim/ejection.js';
 import { heightAt } from './sim/terrain.js';
+import { loudnessAt } from './sim/booms.js';
 import { EJECTION as E } from './config/ejection.js';
 import { CG } from './config/landing-gear.js';
 
@@ -62,6 +63,8 @@ export function createEjection(aircraft, controlsState) {
           // Crashed, or flown off the map (then nothing is left to see).
           wreck = { north: s[sim.N], east: s[sim.E], altitude: aircraft.event === 'crash' ? s[sim.ALT] : -1000 };
           previous.set(s);
+          // How loud its explosion is from where the seat is now.
+          wreck.loud = loudnessAt(Math.hypot(wreck.north - seat.north, wreck.east - seat.east, wreck.altitude - seat.alt));
         }
       }
       last.copy(now);

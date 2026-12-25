@@ -1,14 +1,14 @@
-// A shot-down jet hitting, heard from far off: a muffled boom and a rolling rumble with the highs
-// gone. The sea gives a softer, duller thud. How late and how loud comes from sim/wreck-boom.js;
-// level is the volume setting (config/audio.js, volume.wreckBoom).
-import { WRECK } from '../config/wreck.js';
+// An explosion heard from far off (a shot-down jet hitting, a missile, a bomb): a muffled boom and a
+// rolling rumble with the highs gone. The sea gives a softer, duller thud. How late and how loud comes
+// from sim/booms.js; level is the volume setting (config/audio.js, volume.wreckBoom).
+import { BOOM } from '../config/booms.js';
 
 export function createWreckBoomSound(context, master, noise, level) {
-  // thud: { level 0..1, water } on the frame it arrives, else null.
+  // thud: { level, water } on the frame it arrives, else null.
   function update(thud) {
     if (!thud) return;
     const now = context.currentTime;
-    const shape = thud.water ? WRECK.boom.sea : WRECK.boom.land;
+    const shape = thud.water ? BOOM.sea : BOOM.land;
     const loud = level * thud.level;
 
     // A soft start (distance smears the crack), then it dies away.

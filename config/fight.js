@@ -18,10 +18,15 @@ export const FIGHT = {
   // lockTime: seconds it holds you before firing a missile. grace: no firing for this long after a start.
   // flare: chance it notices your missile in time. react: seconds it takes to.
   skills: [
-    { name: 'Rookie', g: 5, think: 0.5, aim: 22, lockTime: 3.5, grace: 12, missileRange: 2500, gunRange: 600, flare: 0.35, react: 1.8, throttleBack: false, jink: 0 },
-    { name: 'Pilot', g: 7, think: 0.25, aim: 10, lockTime: 2, grace: 7, missileRange: 3500, gunRange: 800, flare: 0.7, react: 1.0, throttleBack: false, jink: 0.5 },
-    { name: 'Ace', g: 9, think: 0.1, aim: 3, lockTime: 1, grace: 3, missileRange: 4500, gunRange: 950, flare: 0.95, react: 0.5, throttleBack: true, jink: 1 },
+    { name: 'Rookie', g: 5, think: 0.5, aim: 22, lockTime: 3.5, grace: 12, missileRange: 2500, gunRange: 600, flare: 0.35, react: 1.8, throttleBack: false, hold: 6, sustain: 4.5, yoyo: false, moves: ['break', 'high', 'slice'] },
+    { name: 'Pilot', g: 7, think: 0.25, aim: 10, lockTime: 2, grace: 7, missileRange: 3500, gunRange: 800, flare: 0.7, react: 1.0, throttleBack: false, hold: 4.5, sustain: 5.5, yoyo: true, moves: ['break', 'high', 'slice', 'reverse', 'jink'] },
+    { name: 'Ace', g: 9, think: 0.1, aim: 3, lockTime: 1, grace: 3, missileRange: 4500, gunRange: 950, flare: 0.95, react: 0.5, throttleBack: true, hold: 3.5, sustain: 6, yoyo: true, moves: ['break', 'high', 'slice', 'reverse', 'jink', 'brake'] },
   ],
+  // Its tactics. corner: the speed (m/s over the ground) it holds in a close fight. fast, slow: speeds
+  // (m/s) above which it turns upward and below which it saves speed. patience: seconds of circling
+  // with nothing gained before it tries something else. hold, sustain, moves are in each skill above:
+  // seconds it holds a defensive move, the g it pulls when slow, and the moves it knows.
+  tactics: { corner: 220, fast: 240, slow: 180, patience: 6 },
   floor: 700,        // the enemy pulls up so as not to go below this height over the ground
   avoid: { range: 200, seconds: 1.5 }, // it breaks off when this near, plus this long of closing
   burst: { fire: 0.35, rest: 1.1 },     // its cannon: seconds firing, then not

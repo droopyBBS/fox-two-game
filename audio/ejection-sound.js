@@ -52,7 +52,8 @@ export function createEjectionSound(context, master, noiseSource, volume) {
     const phase = ejected?.phase ?? null;
     if (phase !== last) EVENTS[phase]?.();
     last = phase;
-    if (ejected?.wreck && !wrecked) { thump(45, 1.5, 1.5); burst(400, 1.5, 2, 0.1); }
+    const loud = ejected?.wreck?.loud ?? 0; // your empty jet hitting: quieter the farther off
+    if (loud && !wrecked) { thump(45, 1.5 * loud, 1.5); burst(400, 1.5 * loud, 2, 0.1); }
     wrecked = !!ejected?.wreck;
     const speed = ejected && phase !== 'canopy' ? ejected.speed : 0;
     const rush = Math.min(1, speed / 120);

@@ -6,7 +6,7 @@ import { WRECK } from '../config/wreck.js';
 import { CG } from '../config/landing-gear.js';
 import { TRAFFIC } from '../config/traffic.js';
 import { createWrecks } from '../sim/wrecks.js';
-import { createWreckBooms } from '../sim/wreck-boom.js';
+import { booms } from '../sim/booms.js';
 import { buildJet } from './traffic.js';
 import { createBillboards } from './billboards.js';
 
@@ -15,7 +15,6 @@ const random = () => Math.random() * 2 - 1;
 
 export function createWreckView(world) {
   const wrecks = createWrecks();
-  const booms = createWreckBooms(); // the sound of each strike, still on its way to you
 
   const model = buildJet();
   const [paint, ...glass] = model.children; // the painted solids come first, then the canopy glass
@@ -125,7 +124,6 @@ export function createWreckView(world) {
   }
 
   // seconds: the circling jets' clock, so everything stops while the game is paused.
-  // Returns the boom of a wreck that reaches the pilot now, or null.
   function update(seconds) {
     const { dt, hit, struck } = wrecks.update(seconds);
     for (const w of hit) {
@@ -134,7 +132,7 @@ export function createWreckView(world) {
     }
     const ears = [world.position.z, -world.position.x, -world.position.y]; // the pilot: the world slides, they stay put
     for (const w of struck) {
-      booms.add(w, ears, seconds);
+      booms.add('wreck', [w.n, w.e, w.u], ears, seconds); // heard later
       if (w.down.water) splash(w.e, -w.n);
       else burst(w.e, w.u + 4, -w.n, WRECK.impact, true);
     }
@@ -164,12 +162,10 @@ export function createWreckView(world) {
 
     draw(smokes, smoke, dt, Math.sqrt);
     draw(flames, fire, dt, (t) => t);
-    return booms.take(seconds);
   }
 
   function clear() {
     wrecks.clear();
-    booms.clear();
     smokes.length = flames.length = 0;
     tracks = new WeakMap();
     for (const sprites of [smoke, fire, glow]) { sprites.begin(); sprites.end(); }
