@@ -7,6 +7,7 @@ import { airframe } from './airframe.js';
 import { createTanker } from './tanker.js';
 import { createBoom } from './boom.js';
 import { socketAt, touches, boomGap } from './refuel-contact.js';
+import { holdOnBoom, softened } from './boom-hold.js';
 import { placeRefuel } from './refuel-start.js';
 import { airRefuel } from './refuel-state.js';
 import { createApproach } from './refuel-info.js';
@@ -60,6 +61,7 @@ export function createRefuel() {
       }
       const at = socketAt(aircraft, jet, tanker);
       const speed = socket ? Math.hypot(at[0] - socket[0], at[1] - socket[1], at[2] - socket[2]) / dt : 0;
+      const was = socket ?? at;
       socket = at;
       const touch = touches(aircraft, jet, tanker, boom.tip());
       if (press && boom.connected()) swallow = true;
@@ -71,7 +73,10 @@ export function createRefuel() {
       if (result.note === 'BREAKAWAY') airRefuel.breakaways++;
       out.note = result.note;
       out.crash = result.crash || touch.hull;
-      if (boom.connected()) airRefuel.give(REFUEL.rate * dt);
+      if (boom.connected()) {
+        airRefuel.give(REFUEL.rate * dt);
+        holdOnBoom(aircraft, at, was, tanker.state, dt);
+      }
       airRefuel.lights = boom.lights(airRefuel.open());
       airRefuel.info = { ...near, connected: boom.connected(), level: airRefuel.level, tanker: tanker.state, knots: jet.knots };
       return out;
@@ -80,6 +85,8 @@ export function createRefuel() {
     // and the press that let go does not change the weapon either.
     weaponInput: (input) => (boom.connected() || swallow ? { ...input, cycle: false } : input),
     connected: () => boom.connected(),
+    // Your controls as the flight model gets them: much weaker while the boom is on.
+    limit: (input) => (boom.connected() ? softened(input) : input),
     // For drawing: null while there is no tanker.
     picture: (t, lag = 0) => (jet ? { at: tanker.pose(t, lag), boom: boom.pose(t), director: boom.director() } : null),
   };

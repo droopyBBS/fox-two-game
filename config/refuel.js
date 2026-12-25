@@ -50,6 +50,11 @@ export const REFUEL = {
     radius: 0.25,          // thickness, for bumping it: the fixed tube
     slideRadius: 0.1,      // and the thinner one that slides out of it
   },
+  // While connected (sim/boom-hold.js). dead: the stick pushed less than this share of the way
+  // does nothing. stick: how much gets through at full push (between the two it grows evenly). The rudder is off.
+  // pull: how hard you are drawn back to the contact place. damp: how hard your speed is matched to
+  // the tanker's. Raise them to be held tighter.
+  hold: { dead: 0.4, stick: 0.5, pull: 2, damp: 3 },
   hardHit: 4,              // m/s against the tanker: a bump on the boom faster than this is a crash
   director: { elevation: 8, extend: 1.8, near: 12 }, // error for a full light; how near (m) they come on
 

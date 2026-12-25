@@ -135,7 +135,7 @@ export function createFlight(controls, jet, plane, world, onRestart) {
       // Blacked out, the hand on the stick does nothing and it centres.
       let input = pilot.out() ? { ...controls.state, pitch: 0, roll: 0 } : controls.state;
       if (beginner) input = level(input, sim.readings(aircraft));
-      sim.step(aircraft, fight.limit(input), sim.STEP);
+      sim.step(aircraft, tanker.limit(fight.limit(input)), sim.STEP);
       crash.record(aircraft.state);
       const indoors = underRoof(aircraft.state[sim.N], aircraft.state[sim.E], aircraft.state[sim.ALT]); // nothing fires in a hangar
       if (indoors && controls.state.fire) say('NO FIRING IN A HANGAR', now);
