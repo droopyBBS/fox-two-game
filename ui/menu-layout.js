@@ -20,6 +20,7 @@ export const ITEMS = [
   { id: 'recenter', label: 'Recenter seat' },
   TIME,
   DRIFT,
+  { id: 'captions', label: 'Captions' },
   { id: 'louder', label: 'Volume +' },
   { id: 'quieter', label: 'Volume -' },
 ];
@@ -107,6 +108,7 @@ export const OPTIONS_ITEMS = [
   TIME,
   DRIFT,
   { id: 'noMic', label: 'No microphone' },
+  { id: 'captions', label: 'Captions' },
   { id: 'louder', label: 'Volume +' },
   { id: 'quieter', label: 'Volume -' },
   { id: 'recenter', label: 'Recenter seat' },

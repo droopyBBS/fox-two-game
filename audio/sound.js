@@ -15,6 +15,7 @@ import { createWreckBoomSound } from './wreck-boom-sound.js';
 import { createCountermeasureSound } from './countermeasure-sound.js';
 import { createRwrSound } from './rwr-sound.js';
 import { createRefuelSound } from './refuel-sound.js';
+import { createHearing } from './hearing.js';
 import { CM } from '../config/countermeasures.js';
 
 const V = AUDIO.volume;
@@ -25,6 +26,7 @@ export function createSound() {
   let parts = null;
   let voice = null;       // decoded "pull up" clip
   let voiceUntil = 0;
+  let hearing = null;     // goes with a blackout
   let hornUntil = 0;
   let volume = 1;         // the player's setting, 0..1.5
   try {
@@ -57,7 +59,8 @@ export function createSound() {
   function build() {
     const master = context.createGain();
     master.gain.value = V.master * volume;
-    master.connect(context.destination);
+    hearing = createHearing(context);
+    master.connect(hearing.input);
     // Everything from outside the cockpit passes through the canopy. Warnings do not.
     const outside = context.createBiquadFilter();
     outside.type = 'lowpass';
@@ -115,7 +118,8 @@ export function createSound() {
   }
 
   // data: { power 0..100, knots, speedBrake, gearMoving, gearLocked, canopyMoving, canopyArrived, canopyOpen 0..1, stall, pullUp }. Call every frame.
-  function update(data) {
+  // vision: what G is doing to the pilot (sim/g-load.js), or null.
+  function update(data, vision) {
     if (!parts || context.state !== 'running') return;
     const now = context.currentTime;
     const set = (param, value, time = 0.08) => param.setTargetAtTime(value, now, time);
@@ -124,9 +128,9 @@ export function createSound() {
     // The starter's whine; with the canopy open the running engine keeps it up after the starter drops out.
     const still = !!data.missilesQuiet; // paused, crashed or ejected
     parts.start.update(still ? 0 : Math.max(data.jfs ? 1 : 0, data.lit ? open : 0), data.spool ?? 1, data.lit);
+    hearing.update(vision, still);
     parts.rwr.update(!!data.missileWarning);
     parts.refuel.update(still);
-    if (now < voiceUntil || now < hornUntil || data.missileWarning) parts.engine.duck(); // warnings are heard over the engine
     if (data.touchdown) parts.engine.thump();
     parts.engine.update(data);
 
@@ -186,7 +190,7 @@ export function createSound() {
 
   const flyby = (approach) => { if (context?.state === 'running') parts.flyby.play(approach); };
 
-  // Something is speaking on the radio: the engine makes way. Call every frame while it does.
+  // The player is talking into the microphone: the engine makes way. Call every frame while they do.
   const duck = () => { if (context?.state === 'running') parts.engine.duck(); };
 
   return { output, duck, click, flyby, unlock, pause, update, isOn, setVolume, volume: () => volume };

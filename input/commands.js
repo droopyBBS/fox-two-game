@@ -2,6 +2,7 @@
 import { F16 } from '../config/f16.js';
 import { sticks } from './stick-switch.js';
 import { mic } from './mic-switch.js';
+import { captions } from '../ui/captions.js';
 import { loadout } from '../sim/loadout.js';
 import { tgp } from '../sim/tgp.js';
 import { ARMING } from '../config/arming.js';
@@ -86,6 +87,7 @@ export function createCommands({ renderer, menu, flight, sound, outside, switche
     if (id === 'driftLeft') sticks.toggle('left');
     if (id === 'driftRight') sticks.toggle('right');
     if (id === 'noMic') mic.toggle();
+    if (id === 'captions') captions.toggle();
     if (id === 'louder') sound.setVolume(sound.volume() + 0.1);
     if (id === 'quieter') sound.setVolume(sound.volume() - 0.1);
     if (STARTS.includes(id) || BEGINNER.includes(id)) menu.close(); // and fly

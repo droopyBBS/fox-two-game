@@ -7,7 +7,7 @@ export const AUDIO = {
   // How loud all of it is: volume.engine; the afterburner: volume.afterburner.
   engine: {
     // Shut: highs above cutoff are lost. Open: much brighter and louder.
-    canopy: { cutoff: 2600, level: 1, openCutoff: 9000, openLevel: 1.2 },
+    canopy: { cutoff: 2600, level: 0.75, openCutoff: 9000, openLevel: 1.2 },
     lowPitch: 0.3,  // how low the pitch starts while the engine winds up, as a share of the pitch at idle
     unlit: 0.4,     // how loud a turning but unlit engine is
     // The turbine: tones at [times the pitch, share]. reheat: how much higher in full afterburner.
@@ -19,10 +19,13 @@ export const AUDIO = {
     rumble: { top: 220, level: [0.12, 0.37] },
     // first: share of its loudness as soon as it lights; thump: how hard it lights, times its level.
     burner: { top: 1300, level: 0.8, first: 0.7, thump: 2, flutter: 35, depth: 0.45 },
-    // While the radio or a warning speaks the engine drops to this, and stays down `hold` seconds.
+    // While you hold the talk button the engine drops to this, and stays down `hold` seconds.
+    // (Radio calls and warnings leave it alone: the user's choice.)
     // At touchdown it drops to `touchdown` for `touchdownHold` seconds. Paused, it is silent.
     duck: { level: 0.3, hold: 0.3, touchdown: 0.25, touchdownHold: 1.8 },
   },
+  // Blacking out silences everything; back: seconds to hear fully again once the view clears.
+  hearing: { back: 6 },
   // Air over the canopy (volume.wind): it grows with speed to the power `curve`; brake: how much
   // more with the speed brake out.
   wind: { curve: 1, brake: 1.2 },

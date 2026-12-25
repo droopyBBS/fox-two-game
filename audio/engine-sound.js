@@ -37,7 +37,7 @@ export function createEngineSound(context, master, noise, level, burnerLevel) {
     noise().connect(filter('lowpass', hertz)).connect(amount).connect(target.gain);
   }
 
-  // Everything goes through the canopy (which opens up when the canopy does), then makes way for voices.
+  // Everything goes through the canopy (which opens up when the canopy does), then makes way for the microphone and the touchdown.
   const canopy = filter('lowpass', E.canopy.cutoff);
   const canopyLevel = gainNode(E.canopy.level);
   const duck = gainNode(1);
@@ -78,7 +78,7 @@ export function createEngineSound(context, master, noise, level, burnerLevel) {
   noise().connect(filter('lowpass', E.burner.top)).connect(burnShake).connect(burnGain).connect(canopy);
   flutter(burnShake, E.burner.flutter, E.burner.depth);
 
-  // Keep the engine down for a moment: something is speaking. Call again to hold it.
+  // Keep the engine down for a moment: the player is talking into the microphone. Call again to hold it.
   function quieten() { speakUntil = context.currentTime + E.duck.hold; }
   // The wheels have just touched: make room for the thud and the creaks.
   function thump() { thumpUntil = context.currentTime + E.duck.touchdownHold; }

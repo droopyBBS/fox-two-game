@@ -2,6 +2,7 @@
 // Arrows and Enter on a keyboard.
 import * as THREE from 'three';
 import { mic } from '../input/mic-switch.js';
+import { captions } from './captions.js';
 import { loadout } from '../sim/loadout.js';
 import { airframe } from '../sim/airframe.js';
 import { DAYLIGHT } from '../config/daylight.js';
@@ -61,7 +62,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   function draw() {
     if (onLoadoutPage() && items !== loadoutRows()) { items = loadoutRows(); fit(); } // the jet was just changed
     const level = Math.round(volume() * 100);
-    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${verdict}`;
+    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${captions.isOn()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${verdict}`;
     if (drawn === state) return;
     drawn = state;
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -82,7 +83,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
       g.fillStyle = on ? (i === selected ? '#b03a3a' : '#7d2f2f') : i === selected ? '#2f7d46' : '#232c38';
       g.fillRect(20, top + 5, canvas.width - 40, MENU.rowHeight - 10);
       g.fillStyle = '#fff';
-      g.fillText(item.id === 'noMic' ? `No microphone: ${on ? 'ON' : 'OFF'}` : item.id === 'airframe' ? `Jet: ${jetName()}` : item.id === 'skill' ? `Enemy: ${skill.name()}` : item.label, canvas.width / 2, top + MENU.rowHeight / 2);
+      g.fillText(item.id === 'noMic' ? `No microphone: ${on ? 'ON' : 'OFF'}` : item.id === 'captions' ? `Captions: ${captions.isOn() ? 'ON' : 'OFF'}` : item.id === 'airframe' ? `Jet: ${jetName()}` : item.id === 'skill' ? `Enemy: ${skill.name()}` : item.label, canvas.width / 2, top + MENU.rowHeight / 2);
     });
     texture.needsUpdate = true;
   }

@@ -5,6 +5,7 @@ import { createVoice } from './voice.js';
 import { createRadioControl } from './radio-control.js';
 import { createBoomRadio } from './boom-logic.js';
 import { createRadioCaption } from '../ui/radio-caption.js';
+import { captions } from '../ui/captions.js';
 
 const NO_POWER = { by: 'pilot', text: 'RADIO HAS NO POWER: switch the generator on first' };
 
@@ -44,9 +45,10 @@ export function createRadioSession(renderer, sound) {
       if (asked?.say) calls.unshift(asked.say); // what was heard, shown first
       calls.push(...lines); // the instructor's
       const heard = radio.update(dt, calls, r.pullUp || !!speaking);
-      if (heard || speaking) sound.duck(); // the engine makes way for the voices, and the microphone
+      if (speaking) sound.duck(); // the engine makes way for the microphone
       // The instructor's words are on the lesson card already.
-      caption.update(speaking ?? (heard?.by === 'coach' ? null : heard));
+      const words = speaking ?? (heard?.by === 'coach' ? null : heard);
+      caption.update(captions.isOn() ? words : null);
     } else radioControl.cancel();
     radioKey = false;
   }

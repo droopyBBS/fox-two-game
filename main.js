@@ -160,7 +160,7 @@ renderer.setAnimationLoop((time) => {
   cockpit.userData.fuel?.set(startup.fuel()); cockpit.userData.glass?.update(r, startup); // fuel bar, F-18 screens
   ejection.update(r, paused ? 0 : dt, hands, controls.inReach.eject);
   radar.update(dt, r, traffic.targets(), startup.avionics('radar'), !paused && !flight.crashed(), hands.right, controls.held().stick, used.tapped);
-  sound.update(menu.onTitle() ? QUIET : r);
+  sound.update(menu.onTitle() ? QUIET : r, flight.vision());
   const active = !paused && !flight.crashed() && !r.ejected;
   const lines = tutorial.update(dt, { active, r, controls, startup, cleared: radio.cleared() });
   radio.update(dt, { active, hands, r, startup, controls, lines });
