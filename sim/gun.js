@@ -16,13 +16,18 @@ export function passes(a, b, c, r) {
   return Math.hypot(a[0] + d[0] * t - c[0], a[1] + d[1] * t - c[1], a[2] + d[2] * t - c[2]) < r;
 }
 
+// How long the glowing streak behind a round is, in metres. It lies along b.aim (the way the barrel
+// pointed, north, east, up) and never reaches back past the gun: a longer one, or one along the
+// round's path over the ground, ran back into the cockpit when the jet was pulling g.
+export const streakLength = (b) => Math.min(Math.hypot(b.vn, b.ve, b.vu) * GUN.tracer.streak, GUN.muzzleSpeed * b.age);
+
 // targets: who can be hit, as sim/sky.js (the enemy's gun is given only you).
 export function createGun(targets = sky) {
   let rounds = GUN.rounds;
   let owed = 0;   // rounds due but not yet fired
   let count = 0;  // rounds fired this flight, to pick the tracers
   let firing = false;
-  const bullets = []; // { n, e, u, vn, ve, vu, age, tracer }
+  const bullets = []; // { n, e, u, vn, ve, vu, aim, age, tracer }
 
   // own: { q, north, east, up, vn, ve, vu } of the jet's centre of gravity, velocity over the ground.
   function emit(dt, own) {
@@ -38,6 +43,7 @@ export function createGun(targets = sky) {
       bullets.push({
         n: own.north + mn + out[0] * age, e: own.east + me + out[1] * age, u: own.up - md - out[2] * age,
         vn: own.vn + out[0], ve: own.ve + out[1], vu: own.vu - out[2],
+        aim: [out[0] / GUN.muzzleSpeed, out[1] / GUN.muzzleSpeed, -out[2] / GUN.muzzleSpeed],
         age, tracer: count % GUN.tracerEvery === 0,
       });
       count++;

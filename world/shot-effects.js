@@ -2,6 +2,7 @@
 // coming apart is drawn by wreck-view.js. Sits in the world group, so it slides with the ground.
 import * as THREE from 'three';
 import { GUN } from '../config/gun.js';
+import { streakLength } from '../sim/gun.js';
 
 const FLASHES = 24;
 const glow = (colour) => new THREE.MeshBasicMaterial({ color: colour, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -46,10 +47,8 @@ export function createShotEffects(world) {
     let n = 0;
     for (const b of bullets) {
       if (!b.tracer || n >= T.most) continue;
-      const speed = Math.hypot(b.vn, b.ve, b.vu);
-      if (speed < 1) continue;
-      dir.set(b.ve, b.vu, -b.vn).divideScalar(speed); // north, east, up to the drawing's axes
-      const length = speed * T.streak;
+      const length = streakLength(b);
+      dir.set(b.aim[1], b.aim[2], -b.aim[0]); // north, east, up to the drawing's axes
       at.set(b.e, b.u, -b.n).addScaledVector(dir, -length / 2); // the streak trails behind the round
       spin.setFromUnitVectors(still, dir);
       matrix.compose(at, spin, scale.set(T.width, T.width, length));
