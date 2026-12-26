@@ -4,9 +4,10 @@
 import { DECOY } from '../config/fight.js';
 
 // m: the missile { type, n, e, u, vn, ve, vu, seen }. target: the jet it follows { heading, heat }.
-// thrown: what that jet has thrown out. Returns the thing it now follows, or null.
-export function lured(m, target, thrown, random = Math.random) {
-  const wanted = ['aim9', 'r73', 'r27et'].includes(m.type) ? 'flare' : 'chaff'; // the heat seekers
+// thrown: what that jet has thrown out. notching: the jet is flying across the missile's line of sight
+// (sim/notch.js), which is what chaff needs. Returns the thing it now follows, or null.
+export function lured(m, target, thrown, random = Math.random, notching = false) {
+  const wanted = ['aim9', 'r73', 'r27et', 'igla'].includes(m.type) ? 'flare' : 'chaff'; // the heat seekers
   for (const flare of thrown) {
     if (flare.type !== wanted || flare.age > DECOY.fresh) continue;
     m.seen ??= new Set();
@@ -16,7 +17,7 @@ export function lured(m, target, thrown, random = Math.random) {
     const along = (m.vn * Math.cos(target.heading) + m.ve * Math.sin(target.heading)) / Math.max(Math.hypot(m.vn, m.ve), 1);
     const aspect = along > 0.5 ? DECOY.rear : along < -0.5 ? DECOY.front : 1;
     const heat = target.heat === 'ab' ? DECOY.ab : target.heat === 'idle' ? DECOY.idle : 1;
-    if (random() < (wanted === 'chaff' ? DECOY.chaff : DECOY.chance * aspect * heat)) return flare;
+    if (random() < (wanted === 'chaff' ? (notching ? DECOY.chaffNotch : DECOY.chaff) : DECOY.chance * aspect * heat)) return flare;
   }
   return null;
 }

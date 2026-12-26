@@ -33,5 +33,5 @@ export function createGLoad() {
     towards('red', share(red, R.start, R.full));
   }
 
-  return { step, reset, vision, out: () => out };
+  return { step, reset, vision, out: () => out, strain: () => dark };
 }

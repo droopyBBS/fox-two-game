@@ -2,9 +2,8 @@
 // and stops where it strikes the land or the sea. North, east, up in metres. No graphics code.
 // Drawn by world/wreck-view.js. Only the look: a wreck cannot be hit or flown into.
 import { WRECK } from '../config/wreck.js';
-import { TRAFFIC } from '../config/traffic.js';
 import { sky } from './sky.js';
-import { kills } from './kills.js';
+import { kills, MOST_JETS } from './kills.js';
 import { heightAt, inSea } from './terrain.js';
 
 const G = 9.80665;
@@ -13,8 +12,11 @@ const STEP = 1 / 60;
 
 export function createWreck(jet, diedAt) {
   const at = sky.at(jet, diedAt);
+  // One standing or taxiing (an enemy caught on the ground) blows up where it is, without a fall.
+  const ground = heightAt(at.north, at.east);
+  const standing = Math.hypot(at.vn, at.ve, at.vu) < 30 && at.altitude - ground < 6;
   return {
-    jet, n: at.north, e: at.east, u: at.altitude,
+    jet, look: at.look, n: at.north, e: at.east, u: standing ? ground : at.altitude,
     vn: at.vn, ve: at.ve, vu: at.vu,
     heading: at.heading, pitch: Math.atan2(at.vu, Math.hypot(at.vn, at.ve)), roll: at.bank, // as the jet was flying, so nothing jumps
     side: jet % 2 ? -1 : 1, // which way it rolls and spirals
@@ -55,7 +57,7 @@ export function fall(w, dt) {
 
 export function createWrecks() {
   const list = [];
-  const seen = Array(TRAFFIC.count).fill(null); // the death each jet's last wreck was made from
+  const seen = Array(MOST_JETS).fill(null); // the death each jet's last wreck was made from
   let last = null;
 
   return {
@@ -67,7 +69,7 @@ export function createWrecks() {
       last = seconds;
       const out = { dt, hit: [], struck: [] };
       for (const w of list) if (fall(w, dt)) out.struck.push(w);
-      for (let i = 0; i < TRAFFIC.count; i++) {
+      for (let i = 0; i < MOST_JETS; i++) {
         const died = kills.diedAt(i);
         if (died === seen[i]) continue;
         seen[i] = died;

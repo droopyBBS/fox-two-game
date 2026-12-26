@@ -4,6 +4,7 @@ import { CG, TYRES, HULL_PARTS } from '../config/landing-gear.js';
 import { BOXES } from '../config/airfield.js';
 import { CARRIER_BOXES } from '../config/carrier.js';
 import { inSea } from './terrain.js';
+import { enemyBase } from './enemy-base.js';
 import { F16 } from '../config/f16.js';
 
 const SQUAT = 0.06;       // how far the legs give when parked
@@ -112,12 +113,14 @@ export function seaStrikeParts(m, north, east, altitude) {
 }
 export const seaStrike = (m, north, east, altitude) => seaStrikeParts(m, north, east, altitude).length > 0;
 
-// Which hitbox parts have gone into a hangar? north, east, altitude: the centre of gravity.
+// Which hitbox parts have gone into a hangar (or the ship, or the enemy base's shelters and buildings)?
+// north, east, altitude: the centre of gravity.
 export function hangarStrikeParts(m, north, east, altitude) {
+  const solids = enemyBase.near(north, east) ? enemyBase.solids() : SOLIDS;
   const inside = ([x, y, z]) => {
     const n = north + m[0] * x + m[1] * y + m[2] * z, e = east + m[3] * x + m[4] * y + m[5] * z;
     const up = altitude - (m[6] * x + m[7] * y + m[8] * z);
-    return SOLIDS.some((b) => n >= b[0] && n <= b[1] && e >= b[2] && e <= b[3] && up >= b[4] && up <= b[5]);
+    return solids.some((b) => n >= b[0] && n <= b[1] && e >= b[2] && e <= b[3] && up >= b[4] && up <= b[5]);
   };
   return Object.keys(HULL_PARTS).filter((part) => PART_POINTS[part].some(inside));
 }

@@ -8,6 +8,10 @@ import { DECOY } from '../config/fight.js';
 import { turn } from './hitbox.js';
 import { loadout } from './loadout.js';
 import { heightAt } from './terrain.js';
+import { guide, report, between } from './missile-datalink.js';
+import { speedChange } from './missile-motion.js';
+import { beaming } from './notch.js';
+import * as calls from './missile-calls.js';
 
 const G = 9.80665;
 const RAD = Math.PI / 180;
@@ -16,6 +20,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const length = (a) => Math.hypot(a[0], a[1], a[2]);
 const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+let launched = 0; // every missile gets its own id
 
 // Jet i now, as { p: [n, e, u], v: [n, e, u] }.
 function jetAt(targets, i, seconds) {
@@ -32,7 +37,7 @@ export function seekerPick(own, seconds) {
   const nose = [fn, fe, -fd];
   let best = null, bestAngle = M.seekerCone * RAD;
   for (let i = 0; i < sky.count(); i++) {
-    if (sky.isDown(i, seconds)) continue;
+    if (sky.isDown(i, seconds) || sky.at(i, seconds).sheltered) continue; // no heat through a shelter
     const t = jetAt(sky, i, seconds).p;
     const to = [t[0] - own.north, t[1] - own.east, t[2] - own.up];
     const range = length(to);
@@ -44,11 +49,14 @@ export function seekerPick(own, seconds) {
 }
 
 // targets: who they can chase, as sim/sky.js. stores: where they come from, as sim/loadout.js.
+// What each one in flying() tells of itself is listed in sim/missile-datalink.js.
 export function createMissiles(targets = sky, stores = loadout) {
-  const flying = []; // { type, n, e, u, vn, ve, vu, age, target, lure }
+  const flying = []; // { id, type, n, e, u, vn, ve, vu, age, target, lure, support }
 
   // Launch one. own: { q, north, east, up, vn, ve, vu }. target: a jet number. False if none is left.
-  function fire(type, own, target) {
+  // support: optional, support(m) is true while the launcher still holds the target (a datalink or
+  // semi-active missile needs it).
+  function fire(type, own, target, support = null) {
     if (target === null || target === undefined) return false;
     const rail = stores.take(type); // from the wing that has more
     if (!rail) return false;
@@ -56,14 +64,16 @@ export function createMissiles(targets = sky, stores = loadout) {
     const [dn, de, dd] = turn(own.q, [0, 0, 1]); // the rack kicks it away from the belly of the jet
     const eject = MISSILES[type].eject ?? MISSILES.eject; // a rail-launched missile has its own
     flying.push({
+      id: ++launched, support, supported: !!support, active: false, found: false, lost: false, toActive: null, toImpact: null,
       type, n: own.north + sn, e: own.east + se, u: own.up - sd,
       vn: own.vn + dn * eject, ve: own.ve + de * eject, vu: own.vu - dd * eject, age: 0, target,
     });
+    calls.launched(targets === sky, MISSILES[type]);
     return true;
   }
 
   // Moves every missile on. Returns { bursts, ignited: [[n, e, u]], downed: [{ jet, at }] }.
-  // lit: the jet the radar is locked on, which a semi-active missile needs until it hits.
+  // lit: the jet the radar is locked on, which a semi-active missile fired without support needs.
   function step(dt, seconds, lit = null) {
     const out = { bursts: [], downed: [], ignited: [] };
     for (let k = flying.length - 1; k >= 0; k--) {
@@ -71,7 +81,6 @@ export function createMissiles(targets = sky, stores = loadout) {
       const before = m.age;
       m.age += dt;
       const drop = M.drop ?? MISSILES.drop;
-      if (M.semiActive && m.target !== lit) m.target = null; // the lock is gone, and it cannot find the jet again
       if (before <= drop && m.age > drop) out.ignited.push([m.n, m.e, m.u]); // the motor lights
       const v = [m.vn, m.ve, m.vu];
       const speed = Math.max(length(v), 1);
@@ -79,8 +88,12 @@ export function createMissiles(targets = sky, stores = loadout) {
       let a = [0, 0, -G]; // gravity only while it drops from the rail
       let ended = m.age > M.life;
       const chasing = m.target !== null && !targets.isDown(m.target, seconds);
-      if (chasing && !m.lure && m.age > drop) {
-        m.lure = lured(m, targets.at(m.target, seconds), targets.flares(m.target));
+      // Is the jet flying across its line of sight? Chaff needs that to fool a radar missile.
+      const now0 = chasing ? jetAt(targets, m.target, seconds) : null;
+      const across = !!now0 && !!(M.active || M.semiActive) && beaming([m.n, m.e, m.u], now0.p, now0.v);
+      // Chaff cannot fool a seeker that is not yet looking.
+      if (chasing && !m.lure && m.age > drop && !(M.active && m.support && !m.active)) {
+        m.lure = lured(m, targets.at(m.target, seconds), targets.flares(m.target), Math.random, across);
         if (m.lure) { m.until = m.age + DECOY.hold; m.decoyed = true; }
       }
       // Drawn off by a flare or chaff, it steers for that for a moment. Then it may find the jet
@@ -89,14 +102,16 @@ export function createMissiles(targets = sky, stores = loadout) {
         m.lure = null;
         const t = chasing ? jetAt(targets, m.target, seconds).p : null;
         const to = t && [t[0] - m.n, t[1] - m.e, t[2] - m.u];
-        const ahead = !!to && Math.acos(Math.min(1, Math.max(-1, dot(to, dir) / Math.max(length(to), 1)))) < M.gimbal * RAD;
-        if (!relocks(ahead)) m.target = null;
+        const ahead = !!to && between(to, dir) < M.gimbal * RAD;
+        if (!relocks(ahead && !across)) m.target = null;
       }
       const f = m.lure;
-      const target = f ? { p: f.p, v: f.v } : chasing && m.target !== null ? jetAt(targets, m.target, seconds) : null;
+      const truth = chasing && m.target !== null ? jetAt(targets, m.target, seconds) : null;
+      const steer = guide(m, M, truth, seconds, lit);
+      const target = f ? { p: f.p, v: f.v } : steer;
       if (m.age > drop) {
         a = [0, 0, 0];
-        const thrust = m.age - drop < M.burn ? M.thrust : -M.coast;
+        const thrust = speedChange(M, m.age, m.u, speed);
         a = a.map((x, j) => x + dir[j] * thrust);
         if (target) {
           const r = [target.p[0] - m.n, target.p[1] - m.e, target.p[2] - m.u];
@@ -120,14 +135,16 @@ export function createMissiles(targets = sky, stores = loadout) {
       const now = Math.hypot(m.vn, m.ve, m.vu);
       if (now > M.topSpeed) { const s = M.topSpeed / now; m.vn *= s; m.ve *= s; m.vu *= s; }
       m.n += m.vn * dt; m.e += m.ve * dt; m.u += m.vu * dt;
+      let struck = false;
       // Did it pass within fuze distance of the jet during this step?
-      if (target && !f && m.age > drop) {
+      if (truth && m.target !== null && !f && m.age > drop) {
         const to = jetAt(targets, m.target, seconds + dt);
-        const d = closest(from, [m.n, m.e, m.u], target.p, to.p);
+        const d = closest(from, [m.n, m.e, m.u], truth.p, to.p);
         if (d < M.fuze) {
           if (targets.hit(m.target, seconds, 999, { missile: true })) out.downed.push({ jet: m.target, at: [m.n, m.e, m.u] });
           out.bursts.push([m.n, m.e, m.u]);
           ended = 'burst';
+          struck = true;
         }
       }
       const blind = m.decoyed && (m.target === null || m.lure); // drawn off: it never bursts
@@ -135,6 +152,13 @@ export function createMissiles(targets = sky, stores = loadout) {
       if (ended) {
         if (ended !== 'burst' && !blind) out.bursts.push([m.n, m.e, m.u]); // burnt out: it blows itself up
         flying.splice(k, 1);
+      } else report(m, M, target);
+      if (!(m.target !== null && targets.isDown(m.target, seconds)) || struck) { // a jet already down needs no words
+        calls.watch(m, M, {
+          mine: targets === sky, struck, ended: !!ended,
+          range: truth ? Math.hypot(truth.p[0] - m.n, truth.p[1] - m.e, truth.p[2] - m.u) : null,
+          coasting: m.age > drop + M.burn && !m.lure,
+        });
       }
     }
     return out;

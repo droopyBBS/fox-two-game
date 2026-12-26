@@ -32,8 +32,8 @@ export function geometry(me, him) {
 }
 
 // The point to put the gun on so that rounds fired now meet him.
-export function gunPoint(me, him) {
-  let t = length([him.p[0] - me.p[0], him.p[1] - me.p[1], him.p[2] - me.p[2]]) / (GUN.muzzleSpeed * 0.9);
+export function gunPoint(me, him, muzzle = GUN.muzzleSpeed) {
+  let t = length([him.p[0] - me.p[0], him.p[1] - me.p[1], him.p[2] - me.p[2]]) / (muzzle * 0.9);
   const at = [0, 1, 2].map((k) => him.p[k] + (him.v[k] - me.v[k]) * t);
   at[2] -= 0.5 * G * t * t; // rounds drop, so aim above
   return at;
@@ -77,8 +77,10 @@ export function recover(me, g) {
 }
 
 // What to do this moment. me as above plus { altitude, climb }. memory: a plain object kept between calls.
+// plan: from the long-range tactics (sim/bandit-bvr.js), { d, most, throttle } in place of the dogfight.
 // Returns { pitch, roll, yaw, throttle, speedBrake }.
-export function fly(me, him, S, memory, time) {
+export function fly(me, him, S, memory, time, plan = null) {
+  if (plan) return command(me, memory, S, plan.d, plan.most, plan.throttle, false);
   const g = geometry(me, him);
   const behindMe = geometry(him, me); // how you see it
   const threatened = behindMe.tail < 1.2 && behindMe.off < 0.7 && g.range < 1800 && g.off > 1.2;
@@ -89,7 +91,7 @@ export function fly(me, him, S, memory, time) {
   } else if (g.range < S.gunRange * 1.4 && g.tail < 1.3 && g.off < 1) {
     memory.move = null;
     memory.stuck = time;
-    const aim = gunPoint(me, him); // saddled: track for the gun
+    const aim = gunPoint(me, him, S.muzzle); // saddled: track for the gun
     d = [aim[0] - me.p[0], aim[1] - me.p[1], aim[2] - me.p[2]];
   } else {
     ({ d } = attack(me, him, g, S, memory, time));
@@ -108,6 +110,8 @@ export function fly(me, him, S, memory, time) {
     speedBrake = closure > 90;
     d[2] -= length(d) * 0.25;
   }
+  // A long way off it cruises rather than run flat out at you.
+  if (g.range > FIGHT.cruise.beyond) throttle = clamp(0.6 + (FIGHT.cruise.speed - me.speed) * 0.03, 0.2, 0.77);
   if (me.speed < 150) throttle = 1; // never let it get slow
   // About to run into you: go to its right and high. closure is how fast the gap shrinks.
   if (closure > 0 && g.range < FIGHT.avoid.range + closure * FIGHT.avoid.seconds && g.off < 1) {
@@ -115,16 +119,26 @@ export function fly(me, him, S, memory, time) {
     d = [g.to[0] - me.v[1] * aside, g.to[1] + me.v[0] * aside, g.to[2] - Math.max(g.range * 0.4, 90)];
     most = Math.max(S.g, 6);
   }
+  return command(me, memory, S, d, most, throttle, speedBrake);
+}
+
+// The stick for that direction, unless it is too slow or too near the ground.
+function command(me, memory, S, d, most, throttle, speedBrake) {
+  if (me.speed < 150) throttle = 1;
   // Too slow to turn hard: ease the pull and get the nose down to speed up.
   if (me.speed < 140) { most = 3; d[2] += length(d) * 0.3; }
 
   // The ground comes first. It looks a few seconds ahead.
   // It allows for the roll upright and the arc of the pull out.
   const sink = Math.max(0, -me.climb);
-  const height = me.altitude - heightAt(me.p[0] + me.v[0] * 4, me.p[1] + me.v[1] * 4);
+  // The highest ground on its way for the next few seconds: hills rise into the path.
+  const ground = Math.max(...[0, 4, 8].map((s) => heightAt(me.p[0] + me.v[0] * s, me.p[1] + me.v[1] * s)));
+  const height = me.altitude - ground;
+  const careful = FIGHT.careful;
+  const limit = height < careful.height && me.strain > careful.strain ? careful.g : Infinity; // a blacked-out pilot flies into the ground
   const needed = sink * 1.5 + (sink * me.speed) / (G * 4);
   memory.recovering = height - needed < FIGHT.floor || (!!memory.recovering && (me.climb < 20 || height < FIGHT.floor * 1.3));
-  if (memory.recovering) return { ...recover(me, Math.max(S.g, 6)), throttle: me.speed > 260 ? 0.4 : 1, speedBrake: me.speed > 260 };
+  if (memory.recovering) return { ...recover(me, Math.min(limit, Math.max(S.g, 6))), throttle: me.speed > 260 ? 0.4 : 1, speedBrake: me.speed > 260 };
 
-  return { ...steer(me, d, most), throttle, speedBrake };
+  return { ...steer(me, d, Math.min(limit, most)), throttle, speedBrake };
 }

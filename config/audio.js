@@ -24,6 +24,9 @@ export const AUDIO = {
     // At touchdown it drops to `touchdown` for `touchdownHold` seconds. Paused, it is silent.
     duck: { level: 0.3, hold: 0.3, touchdown: 0.25, touchdownHold: 1.8 },
   },
+  // The warning receiver's launch sound: the missile warning played this much faster, for this many
+  // seconds. All warnings share volume.rwr.
+  rwr: { launchRate: 1.3, launchTime: 2 },
   // Blacking out silences everything; back: seconds to hear fully again once the view clears.
   hearing: { back: 6 },
   // Air over the canopy (volume.wind): it grows with speed to the power `curve`; brake: how much
@@ -32,7 +35,7 @@ export const AUDIO = {
   // The touchdown (volume.landing), times that: the tyres' slap (how loud, the highest heard in Hz,
   // how long in seconds) and the airframe's creaks.
   landing: { slap: 7, slapTop: 2200, slapTime: 0.22, creak: 10 },
-  volume: { master: 0.8, engine: 0.85, afterburner: 1, wind: 0.4, horn: 0.18, voice: 1.0, gear: 0.3, start: 0.12, radio: 1.0, eject: 0.9, landing: 0.25, gun: 0.5, missile: 1.0, crash: 0.5, breaking: 0.5, flyby: 1.0, catapult: 0.6, wreckBoom: 1.2, rwr: 0.7, refuel: 0.35 },
+  volume: { master: 0.8, engine: 0.85, afterburner: 1, wind: 0.4, horn: 0.18, voice: 1.0, gear: 0.3, start: 0.12, radio: 1.0, eject: 0.9, landing: 0.25, gun: 0.5, missile: 1.0, crash: 0.5, breaking: 0.5, flyby: 1.0, catapult: 0.6, wreckBoom: 1.2, rwr: 0.7, refuel: 0.35, flak: 0.5 },
   stall: {
     alpha: 22, alphaKnots: 220,     // very high angle of attack while not fast
     slowKnots: 130,                 // too slow at any attitude

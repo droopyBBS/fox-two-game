@@ -51,6 +51,7 @@ export function createGround() {
   world.userData.follow = (north, east) => {
     const step = GROUND_PERIOD;
     floor.position.set(Math.round(east / step) * step, 0, -Math.round(north / step) * step);
+    floor.material.userData.mapAt.set(floor.position.x, -floor.position.z);
     sea.follow(north, east);
   };
   return world;

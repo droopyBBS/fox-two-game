@@ -27,6 +27,7 @@ import { createChecklistCard } from './checklist-card.js';
 import { createPodScreen } from './pod-screen.js';
 import { createArmSwitches } from './arm-switches.js';
 import { createF16Displays } from './live-displays.js';
+import { createRwrPanel } from './rwr-panel.js';
 import { createRefuelDoor } from './refuel-door.js';
 import { createRefuelLights } from './refuel-lights.js';
 
@@ -106,9 +107,11 @@ export function createCockpit() {
   cockpit.add(armSwitches.group);
   const glass = createF16Displays(); // after the panels, which say where they go
   cockpit.add(glass.group);
+  const rwrPanel = createRwrPanel();
+  cockpit.add(rwrPanel.group);
   const refuelDoor = createRefuelDoor(paint), refuelLights = createRefuelLights();
   cockpit.add(refuelDoor.group, refuelLights.group);
-  cockpit.userData = { outer, glass, wings,surfaces, brakes, stickPivot, stickGrip, lever, throttleGrip, pilot, gearLever, wheels, flame, nozzle, screens, switches, checklist, fuel, hood, canopyLever, podScreen, armSwitches, refuelDoor, refuelLights };
+  cockpit.userData = { outer, glass, wings,surfaces, brakes, stickPivot, stickGrip, lever, throttleGrip, pilot, gearLever, wheels, flame, nozzle, screens, switches, checklist, fuel, hood, canopyLever, podScreen, armSwitches, refuelDoor, refuelLights, rwrPanel };
   return cockpit;
 }
 
@@ -122,6 +125,7 @@ export function updateCockpit(cockpit, controls, hands, gear, dt, power, start, 
   checklist.update(done);
   cockpit.userData.podScreen?.update(start.avionics('mfd')); // the F-16's only
   cockpit.userData.armSwitches?.update(inReach); // the F-16's only
+  cockpit.userData.rwrPanel?.update(start.lights().mainGen, inReach);
   cockpit.userData.refuelDoor?.update(dt); // and these two
   cockpit.userData.refuelLights?.update(start.powered());
   fuel.power(start.powered());

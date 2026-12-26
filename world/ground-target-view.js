@@ -1,10 +1,13 @@
-// What the ground targets look like: the parked vehicles on their dirt track, and the fire and smoke
-// of the destroyed ones. Sits in the world group, so it slides with the ground. It only watches
+// What the ground targets look like: the parked vehicles on their dirt track, the enemy base's
+// defences (its shelters and runway are in enemy-base-view.js), and the fire and smoke of the destroyed. Sits in the world group, so it slides with the ground. It only watches
 // sim/ground-targets.js, so anything that destroys a vehicle there gets the fire without more wiring.
 import * as THREE from 'three';
 import { GROUND_TARGETS as T } from '../config/ground-targets.js';
+import { ENEMY_BASE as E } from '../config/enemy-base.js';
 import { groundTargets } from '../sim/ground-targets.js';
 import { buildVehicle } from './ground-target-models.js';
+import { buildDefence } from './enemy-defence-models.js';
+import { createEnemyBaseView } from './enemy-base-view.js';
 import { createBillboards } from './billboards.js';
 
 const random = () => Math.random() * 2 - 1;
@@ -39,17 +42,18 @@ function track() {
 
 export function createGroundTargetView(world) {
   world.add(track());
+  const enemy = createEnemyBaseView(world);
   const vehicles = groundTargets.list(0);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   const whole = new THREE.Color(0xffffff), charred = new THREE.Color(T.burn.charred);
 
-  // One instanced mesh for each kind of vehicle: two draw calls for the whole column.
+  // One instanced mesh for each kind of vehicle: two draw calls for the column, three for the defences.
   const slot = [];
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), upAxis = new THREE.Vector3(0, 1, 0);
   const at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-  for (const kind of Object.keys(T.kinds)) {
+  for (const [kind, build] of Object.entries({ ...buildVehicle, ...buildDefence })) {
     const these = vehicles.filter((v) => v.kind === kind);
-    const mesh = new THREE.InstancedMesh(buildVehicle[kind](), material, these.length);
+    const mesh = new THREE.InstancedMesh(build(), material, these.length);
     these.forEach((v, i) => {
       turn.setFromAxisAngle(upAxis, -v.heading);
       at.set(v.east, v.up - v.size.height / 2, -v.north);
@@ -81,6 +85,7 @@ export function createGroundTargetView(world) {
   }
 
   function char(id, burnt) {
+    if (!slot[id]) return; // a shelter: enemy-base-view.js swaps it for rubble
     const { mesh, i } = slot[id];
     mesh.setColorAt(i, burnt ? charred : whole);
     mesh.instanceColor.needsUpdate = true;
@@ -120,7 +125,9 @@ export function createGroundTargetView(world) {
         }
       }
       if (died === null) continue;
-      const strength = Math.min(1, (B.time - (seconds - died)) / B.fade);
+      // The base's things burn longer, and bigger or smaller by what they are.
+      const big = E.kinds[v.kind]?.fire ?? 1, burn = E.kinds[v.kind] ? E.burn : B;
+      const strength = Math.min(1, (burn.time - (seconds - died)) / burn.fade);
       if (strength <= 0) continue; // burnt out: the black hulk stays
       const clock = timers[v.id];
       clock.flame -= dt;
@@ -128,17 +135,18 @@ export function createGroundTargetView(world) {
       // The fire moves about the hull, along the vehicle's length.
       while (clock.flame <= 0) {
         clock.flame += B.flame.every;
-        const along = random() * v.size.length * 0.3, size = B.flame.size * strength * (0.6 + Math.random() * 0.8);
+        const along = random() * v.size.length * 0.3, size = B.flame.size * big * strength * (0.6 + Math.random() * 0.8);
         puff(flames, B.most.fire, { x: x + Math.sin(v.heading) * along + random(), y: y + 1, z: z - Math.cos(v.heading) * along + random(), vy: B.flame.rise * (0.6 + Math.random()), life: B.flame.life, from: size, to: size * 0.35, alpha: 0.9, ...FIRE });
       }
       while (clock.smoke <= 0) {
         clock.smoke += B.smoke.every;
         const S = B.smoke;
-        puff(smokes, B.most.smoke, { x: x + random(), y: y + 2, z: z + random(), vx: S.drift + random() * 0.6, vy: S.rise + random(), vz: random() * 0.6, life: S.life, from: S.from, to: S.to * (0.8 + Math.random() * 0.4), alpha: S.opacity * strength, ...BLACK });
+        puff(smokes, B.most.smoke, { x: x + random(), y: y + 2, z: z + random(), vx: S.drift + random() * 0.6, vy: S.rise + random(), vz: random() * 0.6, life: S.life, from: S.from * big, to: S.to * Math.sqrt(big) * (0.8 + Math.random() * 0.4), alpha: S.opacity * strength, ...BLACK });
       }
-      glow.add(x, y + 1, z, B.glow.size * (0.8 + Math.random() * 0.3), 1, 0.45, 0.08, 0.6 * strength);
+      glow.add(x, y + 1, z, B.glow.size * big * (0.8 + Math.random() * 0.3), 1, 0.45, 0.08, 0.6 * strength);
       glowing++;
     }
+    enemy.update();
     glow.end();
     glow.mesh.visible = glowing > 0;
     draw(smokes, smoke, dt);
@@ -146,6 +154,7 @@ export function createGroundTargetView(world) {
   }
 
   function clear() {
+    enemy.update();
     smokes.length = flames.length = 0;
     last = null;
     for (const v of vehicles) { seen[v.id] = null; char(v.id, false); timers[v.id].flame = timers[v.id].smoke = 0; }

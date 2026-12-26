@@ -32,6 +32,7 @@ export function createCountermeasureFlight(world) {
     },
     items: () => flying, // what is in the air, for a missile to be drawn off by
     shots: dispenser.shots,
-    reset() { dispenser.reset(airframe()); flying.length = 0; view.clear(); },
+    // jet: whose load it carries (config/countermeasures.js). Left out, the jet you fly.
+    reset(jet = airframe()) { dispenser.reset(jet); flying.length = 0; view.clear(); },
   };
 }

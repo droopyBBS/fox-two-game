@@ -29,7 +29,7 @@ export const GROUND_TARGETS = {
     burst: { puffs: 16, size: 7, speed: 14, life: 1 }, // as it is destroyed
     glow: { size: 9, minAngle: 0.0012 },               // never smaller on screen than this (radians)
     charred: 0x3c3834,                                 // the paint of a burnt-out vehicle is darkened by this
-    most: { smoke: 500, fire: 160 },                   // puffs at once, for the whole column
+    most: { smoke: 800, fire: 220 },                   // puffs at once, for the column and the enemy base together
   },
   // The dirt track they stand on, so they show up from far above.
   track: { width: 11, before: 50, after: 50, colour: 0xa8936b, rut: 0x8a7654 },

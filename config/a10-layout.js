@@ -99,6 +99,7 @@ export const A10_LAYOUT = {
     { id: 'gear', at: [gearKnob.x, gearKnob.y, gearKnob.z], name: 'Landing gear handle', use: 'Down or up' },
     { id: 'throttle', at: [THROTTLE.x, THROTTLE.y + 0.04, THROTTLE.z], name: 'Throttles', use: 'Hold + trigger: OFF or IDLE' },
     { id: 'stick', at: [STICK.x, STICK.y + 0.07, STICK.z], name: 'Control stick', use: 'Pitch and roll' },
+    { id: 'rwr', at: [GAUGES.rwr[0], GAUGES.rwr[1], PANEL + 0.01], name: 'Radar warning receiver (RWR)', use: 'Radars seeing you. Circled: locked. Flashing: missile' },
     { id: 'leftMfd', at: [...MFCD.left, PANEL + 0.014], name: 'Left display (MFCD)', use: 'Stores page' },
     { id: 'rightMfd', at: [...MFCD.right, PANEL + 0.014], name: 'Right display (MFCD)', use: 'Map or targeting pod' },
     button('a10Tad', 'TAD button (OSB 15)', 'Touch: the map page', 'bottom', -2),

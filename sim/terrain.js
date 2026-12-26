@@ -5,8 +5,10 @@
 import { deckAt } from './carrier.js';
 import { TERRAIN, noise, ramp } from './terrain-base.js';
 import { WAVE, shoreline, beachWidth } from './coast.js';
+import { ENEMY_BASE } from '../config/enemy-base.js';
 
 export { TERRAIN, noise };
+export { dryness } from './terrain-base.js';
 export * from './coast.js';
 
 const { cell } = TERRAIN;
@@ -33,6 +35,12 @@ const FOOT = Array.from({ length: WAVE / cell }, (_, j) => {
   return far + cell + 5; // and a little for what falls between samples
 });
 
+// 0 on the enemy base's flat land (and a cell round it, so no slope reaches in), rising to 1 beyond.
+function clearOfBase(north, east) {
+  const B = ENEMY_BASE;
+  return ramp(0, B.flatBlend, Math.max(Math.abs(north - B.north) - B.flat.north, Math.abs(east - B.east) - B.flat.east) - cell);
+}
+
 function shape(north, east, foot) {
   if (north <= foot) return 0;
   // Off a cape the slopes just run further down. Behind a bay they start later and climb more
@@ -50,8 +58,21 @@ function shape(north, east, foot) {
   return Math.max(hillsLeft * hills * TERRAIN.hill + peaksLeft * peaks * TERRAIN.mountain, northRange(north, east));
 }
 
+export const PEAK = TERRAIN.hill + TERRAIN.mountain + 50; // no ground (or carrier deck) is higher than this
+
+// Corners already worked out: each is many noise sums, and sight lines ask for the same ones again and again.
+const corners = new Map();
 // Height of the grid corner i north and j east of the start. There is no edge to the land.
-export const corner = (i, j) => shape(i * cell, j * cell, FOOT[((j % FOOT.length) + FOOT.length) % FOOT.length]);
+export function corner(i, j) {
+  const key = i * 1048576 + j;
+  let h = corners.get(key);
+  if (h === undefined) {
+    h = shape(i * cell, j * cell, FOOT[((j % FOOT.length) + FOOT.length) % FOOT.length]) * clearOfBase(i * cell, j * cell);
+    if (corners.size >= 60000) corners.clear(); // a long flight must not keep every corner
+    corners.set(key, h);
+  }
+  return h;
+}
 
 // Height of the hills and valley, in metres, exactly as drawn: flat triangles between grid corners.
 function gridHeight(north, east) {

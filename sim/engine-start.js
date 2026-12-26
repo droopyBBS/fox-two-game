@@ -6,6 +6,7 @@ import { STEPS_F18, APU, readyF18 } from './start-f18.js';
 import { STEPS_SU27, resetSu27, operateSu27, stepSu27, readySu27, lightsSu27 } from './start-su27.js';
 import { armament } from './arming.js';
 import { airRefuel } from './refuel-state.js';
+import { rwrPanel } from './rwr-panel.js';
 
 export const START = {
   jfsRpm: 25,        // % RPM the starter can hold the engine at
@@ -57,6 +58,7 @@ export function createStartup() {
 
   // cold: everything off. Otherwise the engine is running and the checklist is done.
   function reset(cold) {
+    rwrPanel.reset(); // POWER on, MODE open, on every restart
     STEPS.splice(0, STEPS.length, ...(twin() ? STEPS_F18 : su() ? STEPS_SU27 : STEPS_F16));
     Object.assign(s, {
       master: cold ? OFF : MAIN, test: false, jfs: false, idle: !cold, lit: !cold, hot: false,
@@ -81,6 +83,7 @@ export function createStartup() {
   function operate(id) {
     armament.operate(id); // MASTER ARM and LASER ARM keep their own state (sim/arming.js)
     airRefuel.operate(id); // so does AIR REFUEL (sim/refuel-state.js)
+    rwrPanel.operate(id); // and the threat warning buttons (sim/rwr-panel.js)
     if (twin()) { operateTwin(id); return; }
     if (su()) { operateSu27(s, id, START); return; }
     if (id === 'master') s.master = (s.master + 1) % 3;

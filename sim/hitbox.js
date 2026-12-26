@@ -22,10 +22,10 @@ export function levelAttitude(heading, bank) {
   return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a) * Math.sin(b), Math.sin(a) * Math.cos(b)];
 }
 
-// a and b are { q, north, east, up }; a can add its own shape (the balls of the jet you fly).
+// a and b are { q, north, east, up }; each can add its own shape (else the F-16's balls).
 export function touching(a, b) {
   if (Math.hypot(a.north - b.north, a.east - b.east, a.up - b.up) > HITBOX.reach) return false;
   const first = balls(a.q, a.north, a.east, a.up, a.shape);
-  const second = balls(b.q, b.north, b.east, b.up);
+  const second = balls(b.q, b.north, b.east, b.up, b.shape);
   return first.some((p) => second.some((r) => Math.hypot(p[0] - r[0], p[1] - r[1], p[2] - r[2]) < p[3] + r[3]));
 }

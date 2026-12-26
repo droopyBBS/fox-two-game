@@ -3,6 +3,10 @@
 import { F16 } from '../config/f16.js';
 import { heightAt } from '../sim/terrain.js';
 import { gearSpeedWarning } from '../sim/gear-limit.js';
+import { rwr } from '../sim/rwr.js';
+import { rwrPanel } from '../sim/rwr-panel.js';
+import { airframe } from '../sim/airframe.js';
+import { F18_RWR } from '../config/f18-rwr.js';
 import { stallWarning, pullUpWarning, terrainAhead } from '../audio/warning-logic.js';
 
 export function createFlightData({ controls, flight, startup, canopy }) {
@@ -33,7 +37,9 @@ export function createFlightData({ controls, flight, startup, canopy }) {
     r.missilesQuiet = paused || flight.crashed() || !!r.ejected; // the physics loop is not running: no growl, beep or rocket noise
     r.gunFiring = !paused && !flight.crashed() && !r.ejected && flight.firing();
     r.message = flight.message(now);
-    r.missileWarning = !r.missilesQuiet && flight.missileWarning();
+    r.missileWarning = !r.missilesQuiet && flight.missileWarning() && (airframe() !== 'f18' || F18_RWR.heatBeep);
+    const warned = rwr.takeEvent(); // taken even when not heard, so it never plays late
+    r.rwrEvent = !r.missilesQuiet && startup.lights().mainGen && rwrPanel.power() ? warned : null; // the receiver needs the generator and its POWER
     const quiet = paused || flight.crashed() || r.onGround || !!r.ejected;
     r.gearMoving = !paused && !flight.crashed() && gearTravelling;
     r.canopyMoving = !paused && !flight.crashed() && canopy.moving();

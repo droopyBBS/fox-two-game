@@ -54,7 +54,7 @@ export function createStartSwitches() {
     return h;
   };
 
-  const levers = SWITCHES.filter((spec) => !spec.wheel && !spec.wall && (!spec.panel || spec.ramp)).map((spec) => {
+  const levers = SWITCHES.filter((spec) => !spec.wheel && !spec.wall && !spec.button && (!spec.panel || spec.ramp)).map((spec) => {
     const h = holder(spec);
     const base = createSolids();
     base.add(cylinder(0.009, 0.01, 0.005, 14), C.metal, [0, 0.002, 0]);
@@ -93,7 +93,7 @@ export function createStartSwitches() {
     mainGen: [lamp('MAIN GEN', G, 0.05, 0.017, spot('mainGen'), true)],
     epuGen: [lamp('EPU GEN', A, 0.03, 0.015, spot('epu', -0.016), true)],
     epuPmg: [lamp('EPU PMG', A, 0.03, 0.015, spot('epu', 0.016), true)],
-    engine: [lamp('ENGINE', R, 0.055, 0.022, [-0.218, -0.335, -0.69], false)],
+    engine: [lamp('ENGINE', R, 0.055, 0.022, INDICATORS.find((i) => i.id === 'engine').at, false)],
     sec: [lamp('SEC', A, 0.039, 0.0133, consoleSpot('sec', 0.0048), false)], // on the caution panel
   };
   lamps.sec[0].mesh.rotation.x = -lean; // flat on the leaning panel

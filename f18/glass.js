@@ -1,5 +1,5 @@
 // The Hornet's live glass that is not the radar: the stores, menu and FLIR pages on the left DDI, the compass page on
-// the MPCD and the backup instruments. update(r, startup) every frame; a screen is redrawn only when
+// the MPCD, the backup instruments and the radar warning scope (rwr-scope.js). update(r, startup) every frame; a screen is redrawn only when
 // what it shows has changed, about ten times a second, one of the three per turn so their redraws
 // never land in the same frame.
 import * as THREE from 'three';
@@ -8,6 +8,7 @@ import { SIZE, BLACK } from './page-kit.js';
 import { drawStores } from './page-stores.js';
 import { drawHsi } from './page-hsi.js';
 import { createF18Standby } from './standby-live.js';
+import { createF18Rwr } from './rwr-scope.js';
 import { drawF18AgStores, drawF18Menu } from './page-ag.js';
 import { drawFlir } from './page-flir.js';
 import { createF18ModeLamps } from './mode-lamps.js';
@@ -47,10 +48,12 @@ export function createF18Glass() {
   const standby = createF18Standby();
   const flir = createPodDisplay({ position: [SCREEN.ddu.left.x, SCREEN.ddu.left.y, FACE + 0.006], size: SCREEN.ddu.active, draw: drawFlir });
   const lamps = createF18ModeLamps();
-  group.add(stores.mesh, map.mesh, standby.group, flir.mesh, lamps.group);
+  const warning = createF18Rwr(); // the radar warning scope and threat lights
+  group.add(stores.mesh, map.mesh, standby.group, flir.mesh, lamps.group, warning.group);
   let drawn = -Infinity, turn = 0;
 
   function update(r, startup) {
+    warning.update(r, startup);
     const powered = { stores: startup.avionics('mfd'), map: startup.avionics('readout') };
     const page = mfdPages.f18();
     lamps.update(powered.stores, mfdPages.aaSelected(), tgp.on());

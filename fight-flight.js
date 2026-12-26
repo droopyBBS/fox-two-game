@@ -2,7 +2,6 @@
 // decisions are in sim/bandit.js; your own weapons find it through sim/sky.js.
 import * as sim from './sim/flight.js';
 import { FIGHT } from './config/fight.js';
-import { PLAYER_HITBOX } from './config/hitbox.js';
 import { createBandit, body } from './sim/bandit.js';
 import { createDamage } from './sim/damage.js';
 import { incoming as closingOn } from './sim/missile-warning.js';
@@ -10,7 +9,8 @@ import { isFight, placeFight } from './sim/fight-start.js';
 import { sky } from './sim/sky.js';
 import { kills } from './sim/kills.js';
 import { clock } from './sim/traffic.js';
-import { balls, touching } from './sim/hitbox.js';
+import { touching } from './sim/hitbox.js';
+import { carried, createYourJet } from './sim/your-jet.js';
 import { createGun } from './sim/gun.js';
 import { createMissiles } from './sim/missile.js';
 import { airframe } from './sim/airframe.js';
@@ -20,58 +20,38 @@ import { createMissileView } from './world/missile-view.js';
 import { createBanditView } from './world/bandit-view.js';
 import { shake } from './ui/vibration.js';
 import { booms } from './sim/booms.js';
-
-const DAMAGE_NOTES = ['HIT', 'HIT: ENGINE DAMAGE', 'HIT: FLIGHT CONTROLS DAMAGED', 'ON FIRE: EJECT', ''];
+import { createFightRadar } from './fight-radar.js';
+import { createEnemyStores } from './sim/bandit-shot.js';
+import { enemyKind } from './sim/enemy-kind.js';
+import { ENEMY_JETS } from './config/enemy-jets.js';
+import { GUN } from './config/gun.js';
+import { ENEMY_LOOKS } from './world/enemy-look.js';
 
 export function createFightFlight(world) {
   const bandit = createBandit();
   const mine = createDamage();
-  const view = createBanditView(world);
+  const views = { f16: createBanditView(world) }; // one for each kind of enemy jet, built when first met
+  let view = views.f16, kit = ENEMY_JETS.f16; // kit: the jet the enemy flies (config/enemy-jets.js)
   const tracers = createShotEffects(world);
   const missileView = createMissileView(world);
   const counter = createCountermeasureFlight(world); // the enemy's chaff and flares
+  const radar = createFightRadar(); // the enemy's, and what your warning scope shows of it
   const bursts = [], hits = []; // since the last frame was drawn
 
   let where = null;   // the kind of fight, or null
   let enemy = null;   // bandit's body() as of clock time `stamp`
-  let me = null, myHeat = 'mil', stamp = 0;
-  let myFlares = [];
+  let stamp = 0;
   let merged = false, closest = Infinity;
   let outcome = null; // 'YOU WON', 'SHOT DOWN' ...
   let after = false;  // the coming restart is the one after your crash or ejection
   let due = false, wait = 0;
-  let hurt = null;    // what the enemy did to you on this step: 'round' or 'missile'
-  let stage = 0, soundGap = 0, firing = false;
+  let firing = false;
+  const you = createYourJet(mine, () => kit.hits); // all the enemy's weapons can find
+  const stores = createEnemyStores();
+  const gun = createGun(you.view, () => kit.gun ?? GUN);
+  const missiles = createMissiles(you.view, stores);
 
-  // A jet's place at this time of the jets' clock, carried on from the last step.
-  const carried = (b, seconds) => {
-    const t = seconds - stamp;
-    return { ...b, north: b.north + b.vn * t, east: b.east + b.ve * t, altitude: b.altitude + b.vu * t, up: b.altitude + b.vu * t };
-  };
-  // You, as the only thing the enemy's weapons can find.
-  const you = {
-    count: () => 1,
-    at: (i, seconds) => ({ ...carried(me, seconds), heat: myHeat }),
-    isDown: () => mine.destroyed(),
-    hit(i, seconds, damage, info) {
-      if (mine.destroyed()) return false;
-      if (info?.missile) { mine.missile(); hurt = 'missile'; }
-      else { mine.round(); hurt ??= 'round'; }
-      return mine.destroyed();
-    },
-    flares: () => myFlares,
-    list: () => (mine.destroyed() ? [] : [{ i: 0, at: me, balls: balls(me.q, me.north, me.east, me.altitude) }]),
-  };
-  let rails = 0;
-  const stores = {
-    take() { if (!rails) return null; rails--; return { at: [0, rails % 2 ? 4.7 : -4.7, 0.5] }; },
-    count: () => rails,
-    rearm() { rails = FIGHT.missiles; },
-  };
-  const gun = createGun(you);
-  const missiles = createMissiles(you, stores);
-
-  const theirs = { now: (seconds) => ({ ...carried(enemy, seconds), heat: bandit.heat() }), flares: () => counter.items() };
+  const theirs = { now: (seconds) => ({ ...carried(enemy, stamp, seconds), heat: bandit.heat(), shape: kit.balls, look: ENEMY_LOOKS[kit.id] && kit.id }), flares: () => counter.items() };
   const alive = () => !!where && !kills.isDown(0, clock.seconds);
 
   function end(result) {
@@ -83,6 +63,7 @@ export function createFightFlight(world) {
   // Everything gone, for the circling jets to come back.
   function stop() {
     where = null;
+    radar.clear();
     sky.use(null);
     kills.use(null);
     view.clear();
@@ -93,7 +74,7 @@ export function createFightFlight(world) {
 
   return {
     is: isFight,
-    lend: (start) => (isFight(start) ? FIGHT.lend : null),
+    lend: (start) => (isFight(start) ? FIGHT.starts[start].lend ?? FIGHT.lend : null),
     // Puts both jets in their places. Called before reset().
     place(aircraft, start) { placeFight(aircraft, bandit.aircraft, start); },
     canFly: (start) => !isFight(start) || airframe() === FIGHT.jet,
@@ -108,18 +89,23 @@ export function createFightFlight(world) {
       due = false;
       if (!isFight(start)) return null;
       where = start;
+      // Only the radar fight has a choice of enemy jet; the dogfights are against an F-16.
+      kit = FIGHT.starts[start].radarMissiles ? enemyKind.get() : ENEMY_JETS.f16;
+      view = views[kit.id] ??= createBanditView(world, ENEMY_LOOKS[kit.id]());
+      radar.start(start, kit);
       bandit.reset();
+      bandit.arm(kit.gun);
       mine.reset();
       gun.reset();
+      stores.carry(FIGHT.starts[start].radarMissiles, kit);
       missiles.reset();
-      counter.reset();
-      me = body(aircraft.state);
+      counter.reset(kit.id);
+      you.reset();
+      you.set(body(aircraft.state), 0.5, [], clock.seconds);
       enemy = body(bandit.aircraft.state);
       stamp = clock.seconds;
       merged = !(FIGHT.mergeHold && start === 'fightMerge');
       closest = Infinity;
-      hurt = null;
-      stage = soundGap = 0;
       firing = false;
       sky.use(theirs);
       kills.use((points, info) => {
@@ -143,11 +129,9 @@ export function createFightFlight(world) {
     step(dt, aircraft, { lever = 0.8, flares = [], incoming = null, gone = false } = {}) {
       const out = { note: null, broke: null, destroyed: false };
       if (!where) return out;
-      me = body(aircraft.state);
-      myHeat = lever > 0.8 ? 'ab' : lever < 0.1 ? 'idle' : 'mil';
-      myFlares = flares;
+      const me = body(aircraft.state);
+      you.set(me, lever, flares, clock.seconds);
       stamp = clock.seconds;
-      soundGap -= dt;
 
       const range = Math.hypot(me.north - enemy.north, me.east - enemy.east, me.altitude - enemy.altitude);
       if (!merged && (range < FIGHT.mergeRange || range > closest + 20)) {
@@ -158,30 +142,27 @@ export function createFightFlight(world) {
 
       let act = { gun: false, missile: false, flare: false };
       if (alive()) {
-        act = bandit.step(dt, me, { incoming, hold: !merged || gone || !!outcome });
+        act = bandit.step(dt, me, { incoming, hold: !merged || gone || !!outcome, intel: radar.intel() });
         enemy = body(bandit.aircraft.state);
         if (bandit.aircraft.event === 'crash' || bandit.damage.destroyed()) kills.down(0, clock.seconds);
       }
+      const shoot = radar.step(dt, { enemy: alive() ? enemy : null, me: gone ? null : me, flying: missiles.flying(), left: missiles.left(kit.radarMissile), armed: merged && !outcome && !bandit.out() });
       counter.step(dt, act.flare, bandit.aircraft.state, false, false);
 
       const own = { q: enemy.q, north: enemy.north, east: enemy.east, up: enemy.altitude, vn: enemy.vn, ve: enemy.ve, vu: enemy.vu };
-      if (act.missile && alive()) missiles.fire('aim9', own, 0);
+      if (act.missile && alive()) missiles.fire(kit.heat, own, 0);
+      if (shoot) missiles.fire(kit.radarMissile, own, 0, radar.holds);
       firing = act.gun && alive() && !gone;
       const shots = gun.step(dt, firing, own, clock.seconds);
       hits.push(...shots.hits);
       bursts.push(...missiles.step(dt, clock.seconds).bursts);
 
-      mine.step(dt);
-      if (hurt && !gone) {
-        const missile = hurt === 'missile';
-        shake(missile ? 0.7 : 0.2, missile ? 4 : 2);
-        if (missile || soundGap <= 0) { out.broke = missile ? 'wing' : 'gear'; soundGap = 0.8; }
-        out.note = DAMAGE_NOTES[mine.stage()] || null;
-      } else if (mine.stage() > stage) out.note = DAMAGE_NOTES[mine.stage()] || null;
-      stage = mine.stage();
-      hurt = null;
+      const felt = you.report(dt, gone);
+      if (felt.shake) shake(...felt.shake);
+      out.broke = felt.broke;
+      out.note = felt.note ?? out.note;
 
-      if (!gone && alive() && touching({ q: me.q, north: me.north, east: me.east, up: me.altitude, shape: PLAYER_HITBOX.balls }, { q: enemy.q, north: enemy.north, east: enemy.east, up: enemy.altitude })) {
+      if (!gone && alive() && touching(you.balls(), { q: enemy.q, north: enemy.north, east: enemy.east, up: enemy.altitude, shape: kit.balls })) {
         kills.down(0, clock.seconds);
         end('COLLISION');
         out.destroyed = true;
@@ -195,7 +176,7 @@ export function createFightFlight(world) {
       return out;
     },
     // For the warning sound: one of the enemy's missiles is closing on you.
-    warning: () => !!where && !!me && closingOn(missiles.flying(), me),
+    warning: () => !!where && !!you.body() && closingOn(missiles.flying(), you.body()),
     // You are out of it: crashed or ejected.
     lost(how) { if (!due) end(how); },
     // Once a frame.

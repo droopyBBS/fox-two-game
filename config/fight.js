@@ -8,6 +8,13 @@ export const FIGHT = {
     fightMerge: { ahead: 6000, across: 150, heading: 180 },
     fightOffense: { ahead: 900, across: 0, heading: 0 },
     fightDefense: { ahead: -900, across: 0, heading: 0 },
+    // Long range, 30 nautical miles apart. altitude and speed: its own (else those above). radarRange:
+    // what your radar starts on. lend: your stores, 4 AIM-120 and 2 AIM-9.
+    fightBvr: {
+      ahead: 55560, across: 1500, heading: 180, altitude: 7620, speed: 220, radarRange: 74080,
+      radarMissiles: 4, // the enemy's AIM-120s, besides its AIM-9s
+      lend: { tipL: 'aim9', tipR: 'aim9', midL: 'aim120', midR: 'aim120', inL: 'aim120', inR: 'aim120' },
+    },
   },
   mergeHold: true,   // head-on: no weapons for either side until you have passed each other
   mergeRange: 700,   // "passed" means this close, or the distance has started to grow
@@ -27,7 +34,11 @@ export const FIGHT = {
   // with nothing gained before it tries something else. hold, sustain, moves are in each skill above:
   // seconds it holds a defensive move, the g it pulls when slow, and the moves it knows.
   tactics: { corner: 220, fast: 240, slow: 180, patience: 6 },
+  cruise: { beyond: 15000, speed: 225 }, // farther off than this (metres) it holds this speed (m/s over the ground)
   floor: 700,        // the enemy pulls up so as not to go below this height over the ground
+  // Near the ground it does not pull itself into a blackout: under this height, once its strain
+  // (config/g-load.js) is past this, it pulls no more than g.
+  careful: { height: 3000, strain: 3.5, g: 4.3 },
   avoid: { range: 200, seconds: 1.5 }, // it breaks off when this near, plus this long of closing
   burst: { fire: 0.35, rest: 1.1 },     // its cannon: seconds firing, then not
   missileGap: 9,     // seconds between its missiles
@@ -48,7 +59,8 @@ export const DAMAGE = {
 // does not burst; once it loses the decoy it may find the jet again.
 export const DECOY = {
   chance: 0.13,       // a flare, engine at military power, seen from the side
-  chaff: 0.1,         // a chaff bundle against the radar missile
+  chaff: 0.02,        // a chaff bundle against a radar missile: nearly useless on its own
+  chaffNotch: 0.3,    // and while the jet is also flying across the missile's line of sight
   hold: 1.5,          // seconds it follows the decoy
   relock: 0.35,       // chance it then picks the jet up again, if the jet is still in front of it
   idle: 1.8, ab: 0.4, // times that with the throttle at idle, or in afterburner

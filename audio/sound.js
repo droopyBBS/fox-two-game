@@ -12,6 +12,8 @@ import { createGunSound } from './gun-sound.js';
 import { createMissileSound } from './missile-sound.js';
 import { createCatapultSound } from './catapult-sound.js';
 import { createWreckBoomSound } from './wreck-boom-sound.js';
+import { createFlakSound } from './flak-sound.js';
+import { flak } from '../sim/flak-noise.js';
 import { createCountermeasureSound } from './countermeasure-sound.js';
 import { createRwrSound } from './rwr-sound.js';
 import { createHearing } from './hearing.js';
@@ -80,6 +82,7 @@ export function createSound() {
       missile: createMissileSound(context, master, noiseSource, V.missile),
       catapult: createCatapultSound(context, master, noiseSource, V.catapult),
       wreckBoom: createWreckBoomSound(context, master, noiseSource, V.wreckBoom),
+      flak: createFlakSound(context, outside, noiseSource, V.flak), // enemy guns, through the canopy
       countermeasure: createCountermeasureSound(context, master, noiseSource, CM.volume),
       rwr: createRwrSound(context, master, V.rwr), // a warning: in your headset, not through the canopy
       refuel: createRefuelSound(context, master, noiseSource, V.refuel), // knocks through the airframe
@@ -129,7 +132,7 @@ export function createSound() {
     const still = !!data.missilesQuiet; // paused, crashed or ejected
     parts.start.update(still ? 0 : Math.max(data.jfs ? 1 : 0, data.lit ? open : 0), data.spool ?? 1, data.lit);
     hearing.update(vision, still);
-    parts.rwr.update(!!data.missileWarning);
+    parts.rwr.update(!!data.missileWarning, data.rwrEvent, still);
     parts.refuel.update(still);
     if (data.touchdown) parts.engine.thump();
     parts.engine.update(data);
@@ -147,6 +150,7 @@ export function createSound() {
     parts.crash.update(data.crash);
     parts.countermeasure.update(data.dispensed);
     parts.wreckBoom.update(data.thud);
+    parts.flak.update(still ? 0 : flak.level);
     parts.breaking.update(data.broke, data.onGround || data.height < 30);
 
     // The canopy uses the same hydraulic whine and clunk as the gear.

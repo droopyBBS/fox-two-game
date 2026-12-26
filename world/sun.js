@@ -2,8 +2,9 @@
 // comes from daylight-curve.js (sunAt).
 //
 // It is drawn straight after the sky, without depth, so the ground, sea, hills, hangars and jets
-// all paint over it. (The stars are see-through, so they draw later and one can show on it at dawn.) That only works while it stays in the solid (not see-through) drawing pass,
-// so it blends with CustomBlending and `transparent` left off.
+// all paint over it. The stars are see-through, so they draw later: daylight.js blanks the ones
+// near the sun. The painting over only works while it stays in the solid (not see-through) drawing
+// pass, so it blends with CustomBlending and `transparent` left off.
 import * as THREE from 'three';
 import { DAYLIGHT } from '../config/daylight.js';
 

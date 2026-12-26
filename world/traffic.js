@@ -72,7 +72,8 @@ export function createTraffic() {
   // Where the targets are now, for the radar.
   const targets = () => [...Array.from({ length: sky.count() }, (_, i) => {
     const at = sky.at(i, seconds);
-    return { ...at, heading: THREE.MathUtils.radToDeg(at.heading), down: kills.isDown(i, seconds) };
+    // hidden: an enemy still on the ground, which the radar does not pick out.
+    return { ...at, heading: THREE.MathUtils.radToDeg(at.heading), down: at.hidden || kills.isDown(i, seconds) };
   }), tankerMark()];
   update(0);
 

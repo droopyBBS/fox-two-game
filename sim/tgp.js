@@ -3,12 +3,11 @@
 // from here (point, lockedId, status) and may set it (setGround, designate).
 import { TGP } from '../config/tgp.js';
 import { CG } from '../config/landing-gear.js';
-import { heightAt, TERRAIN } from './terrain.js';
+import { heightAt, PEAK } from './terrain.js';
 import { turn } from './hitbox.js';
 import { groundTargets } from './ground-targets.js';
 
 const RAD = Math.PI / 180;
-const PEAK = TERRAIN.hill + TERRAIN.mountain + 50; // no ground (or carrier deck) is higher than this
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; // [north, east, up]
 const angleBetween = (a, b) => Math.acos(clamp((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b) || 1), -1, 1));
@@ -93,9 +92,18 @@ function create() {
     look();
   }
 
+  // The column or the enemy base: the nearer one, but not one left far behind while the other is ahead.
+  function steerpoint() {
+    const [fn, fe] = toWorld([1, 0, 0]);
+    const away = (p) => Math.hypot(p.north - own.north, p.east - own.east);
+    const usable = (p) => (p.north - own.north) * fn + (p.east - own.east) * fe > 0 || away(p) < TGP.behindReach;
+    const both = [TGP.steerpoint, TGP.farSteerpoint].sort((a, b) => away(a) - away(b));
+    return both.find(usable) ?? both[0];
+  }
+
   // Point the pod at the steerpoint, or, if the jet is in the way, at the ground ahead.
   function cage() {
-    const { north, east } = TGP.steerpoint;
+    const { north, east } = steerpoint();
     const steer = [north, east, heightAt(north, east)];
     if (!maskedByBody(steer)) return hold(steer);
     const [n, e] = toWorld([1, 0, 0]);

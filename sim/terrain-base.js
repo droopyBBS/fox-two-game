@@ -1,4 +1,5 @@
 // The land's main numbers and the smooth noise, shared by terrain.js (hills) and coast.js.
+import { ENEMY_BASE } from '../config/enemy-base.js';
 
 export const TERRAIN = {
   cell: 300,          // size of one ground triangle pair; larger is faster to draw
@@ -35,3 +36,7 @@ export function noise(x, y) {
   return low * (1 - b) + high * b;
 }
 export const ramp = (from, to, v) => ease(Math.min(1, Math.max(0, (v - from) / (to - from))));
+// How dry the land is here, 0 (green) to 1 (the brown enemy country up north). world/ground-material.js
+// has the same sum for the floor: change them together.
+export const dryness = (north, east) => ramp(ENEMY_BASE.dry.from, ENEMY_BASE.dry.full,
+  north + 1800 * Math.sin(east / 3100) + 900 * Math.sin(east / 1300 + 2));

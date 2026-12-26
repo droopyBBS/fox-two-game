@@ -48,6 +48,16 @@ export function sunAt(hour) {
   };
 }
 
+// How much of a star shows (0 to 1): none on the sun or its halo. direction: the star's, length 1.
+// sun: what sunAt gave; as the sun goes below the horizon the stars there come back with it.
+export function starShow(direction, sun) {
+  const [from, to] = DAYLIGHT.disc.starsClear;
+  const along = direction.reduce((sum, v, i) => sum + v * sun.direction[i], 0);
+  const apart = Math.acos(Math.min(1, Math.max(-1, along))) * 180 / Math.PI;
+  const clear = Math.min(1, Math.max(0, (apart - from) / (to - from)));
+  return 1 - sun.strength * (1 - clear);
+}
+
 export const clockText = (hour) => {
   const total = Math.round(((hour % 24) + 24) % 24 * 60) % 1440;
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;

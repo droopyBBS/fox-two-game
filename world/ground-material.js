@@ -1,9 +1,12 @@
 // The grass and soil on the valley floor and the hills: one texture, drawn by code, shared by
 // both so there is no seam. It mostly changes brightness; the green comes from the base colour.
 import * as THREE from 'three';
+import { ENEMY_BASE } from '../config/enemy-base.js';
 
 // The floor's green. The same as the lowest band in mountain-colors.js.
 const GRASS = new THREE.Color(0x56704a);
+// The floor of the dry country up north. The same as the lowest dry band in mountain-colors.js.
+const SAND = new THREE.Color(0x9c8159);
 
 // Metres covered by the texture: underfoot, close up, and much larger so height can be judged.
 // The other two must divide FAR exactly, and FAR the size of a hill piece (9 km).
@@ -132,7 +135,12 @@ export function createGroundMaterial({ hills = false, ...settings } = {}) {
   const material = new THREE.MeshLambertMaterial({
     ...settings, map, vertexColors: hills, color: hills ? 0xffffff : GRASS,
   });
+  // The floor's place on the map (east, north of its middle), for where it turns brown (world.js).
+  const mapAt = { value: new THREE.Vector2() };
+  material.userData.mapAt = mapAt.value;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.mapAt = mapAt;
+    shader.uniforms.sand = { value: SAND };
     shader.uniforms.gain = { value: gain };
     shader.uniforms.grass = { value: GRASS };
     // The texture three times. The large one is turned a quarter so it does not line up with the
@@ -145,16 +153,24 @@ export function createGroundMaterial({ hills = false, ...settings } = {}) {
       vec3 under = texture2D(map, vMapUv * ${(NEAR / UNDER).toFixed(8)}).rgb * gain;
       detail *= mix(under, vec3(1.0), 0.4 + 0.6 * smoothstep(10.0, 70.0, length(vViewPosition)));`;
     if (hills) {
-      shader.vertexShader = 'varying float vHeight;\n' + shader.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeight = position.y;');
+      shader.vertexShader = 'attribute float dry;\nvarying float vDry;\nvarying float vHeight;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeight = position.y;\nvDry = dry;');
       // Higher up it is rock, which takes the light and dark but not the colours. Snow stays clean.
       detail += `
       detail = mix(detail, vec3(dot(detail, vec3(0.333))), smoothstep(150.0, 500.0, vHeight));
       detail = mix(detail, vec3(1.0), 0.85 * smoothstep(0.35, 0.7, dot(vColor.rgb, vec3(0.333))));`;
       // At the very foot the colour is exactly the floor's, so the valley edge does not show.
-      shader.fragmentShader = 'varying float vHeight;\nuniform vec3 grass;\n' + shader.fragmentShader
+      shader.fragmentShader = 'varying float vDry;\nvarying float vHeight;\nuniform vec3 grass;\nuniform vec3 sand;\n' + shader.fragmentShader
         .replace('#include <color_fragment>',
-          'diffuseColor.rgb *= mix(grass, vColor.rgb, smoothstep(0.0, 60.0, vHeight));');
+          'diffuseColor.rgb *= mix(mix(grass, sand, vDry), vColor.rgb, smoothstep(0.0, 60.0, vHeight));');
+    } else {
+      // The floor turns brown going north: the same sum as dryness() in sim/terrain-base.js.
+      shader.vertexShader = 'uniform vec2 mapAt;\nvarying vec2 vMap;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMap = mapAt + position.xy;');
+      shader.fragmentShader = 'varying vec2 vMap;\nuniform vec3 sand;\n' + shader.fragmentShader;
+      detail += `
+      float edge = vMap.y + 1800.0 * sin(vMap.x / 3100.0) + 900.0 * sin(vMap.x / 1300.0 + 2.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, sand, smoothstep(${ENEMY_BASE.dry.from.toFixed(1)}, ${ENEMY_BASE.dry.full.toFixed(1)}, edge));`;
     }
     shader.fragmentShader = 'uniform vec3 gain;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `${detail}\n      diffuseColor.rgb *= detail;`);

@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const OLIVE = 0x47502f, CAB_ROOF = 0x586140, CANVAS = 0x77775a, CANVAS_SIDE = 0x5e5f45;
 const RUBBER = 0x1b1b19, STEEL = 0x2b2d26, GLASS = 0x1c2a31, TANK = 0x3d4a2c, TANK_TOP = 0x4b5936, DARK = 0x262b1c;
 
-function paint(geometry, colour) {
+export function paint(geometry, colour) {
   const out = geometry.index ? geometry.toNonIndexed() : geometry;
   out.deleteAttribute('uv');
   const c = new THREE.Color(colour), count = out.attributes.position.count;
@@ -19,7 +19,7 @@ function paint(geometry, colour) {
 
 // A convex solid from a side view, corners [forward, up] in order, `width` wide at the bottom of each
 // corner; narrow(up) can pull the sides in higher up. x: how far right of the middle it sits.
-function prism(colour, corners, width, x = 0, narrow = () => 1) {
+export function prism(colour, corners, width, x = 0, narrow = () => 1) {
   const side = (s) => corners.map(([f, up]) => new THREE.Vector3(x + s * narrow(up) * width / 2, up, -f));
   const left = side(-1), right = side(1);
   const middle = [...left, ...right].reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(left.length * 2);
@@ -41,10 +41,10 @@ function prism(colour, corners, width, x = 0, narrow = () => 1) {
   return paint(geometry, colour);
 }
 
-const box = (colour, width, f0, f1, up0, up1, x = 0) => prism(colour, [[f0, up0], [f1, up0], [f1, up1], [f0, up1]], width, x);
+export const box = (colour, width, f0, f1, up0, up1, x = 0) => prism(colour, [[f0, up0], [f1, up0], [f1, up1], [f0, up1]], width, x);
 
 // A wheel or drum lying across the vehicle.
-function drum(colour, radius, width, x, up, f, sides = 8) {
+export function drum(colour, radius, width, x, up, f, sides = 8) {
   const g = new THREE.CylinderGeometry(radius, radius, width, sides);
   g.rotateZ(Math.PI / 2);
   g.translate(x, up, -f);

@@ -27,6 +27,7 @@ function create() {
   function sight(i, own, seconds) {
     if (i === null || i === undefined || i >= sky.count() || sky.isDown(i, seconds)) return null;
     const a = sky.at(i, seconds), b = sky.at(i, seconds + DT);
+    if (a.sheltered) return null; // no seeker sees into a standing shelter
     const to = [a.north - own.north, a.east - own.east, -(a.altitude - own.up)]; // north, east, down
     const range = Math.max(1, Math.hypot(...to));
     const los = to.map((x) => x / range);

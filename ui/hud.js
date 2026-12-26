@@ -13,6 +13,7 @@ import { tgp } from '../sim/tgp.js';
 import { airframe } from '../sim/airframe.js';
 import { F16 } from '../config/f16.js';
 import { armText } from './hud-arm.js';
+import { drawAmraamHud } from './hud-amraam.js';
 
 // The picture covers these slopes (tangents of the angle from straight ahead).
 const LEFT = -0.15, RIGHT = 0.15, BOTTOM = -0.19, TOP = 0.1;
@@ -199,9 +200,12 @@ export function createHud() {
     text(`AOA ${data.alpha.toFixed(0)}`, px(-0.135), py(-0.098 - drop), 'left');
     const arm = data.weapon;
     text(arm?.name ? `${arm.name} ${arm.left}  ${arm.cue}` : `GUN ${String(data.rounds ?? 0).padStart(3, '0')}`, px(-0.135), py(-0.121 - drop), 'left');
-    if (data.speedBrake) text('SPD BRK', px(0.135), py(-0.075), 'right');
+    const amraam = data.weapon?.amraam; // the launch scale takes the right side below the altitude
+    if (data.speedBrake) text('SPD BRK', px(0.135), py(amraam ? -0.022 : -0.075), 'right');
     drawGunSight(g, { px, py, text }, data);
     lockMark(locked, jetQuaternion, !!data.weapon?.ready);
+    if (amraam) drawAmraamHud(g, { px, py, text, size: SCALE }, amraam, data.flash, locked, jetQuaternion);
+    g.font = 'bold 27px monospace';
     const ground = airframe() === 'f18' ? drawF18Ground : drawGroundHud; // ground mode, each jet's own
     ground(g, { px, py, text, project }, tgp.status(), data.flash, data.weapon?.bomb);
     if (data.message) text(data.message, px(0), py(-0.09));

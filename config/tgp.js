@@ -2,6 +2,7 @@
 // The WIDE and NARO widths are the F-16 manual's (MLU M3, FLIR); everything else is an estimate. The
 // slew speeds are deliberately slower than the manual's (8.5 and 1.8 degrees a second), for a thumbstick.
 import { GROUND_TARGETS } from './ground-targets.js';
+import { ENEMY_BASE } from './enemy-base.js';
 
 export const TGP = {
   // Where the pod's eye is, level with the pilot's eye (x right, y up, z back): under the right of the intake.
@@ -19,6 +20,10 @@ export const TGP = {
   snapShare: 0.12,   // lets go this near a vehicle (share of half the picture): it locks it
   // Where the sight goes when ground mode comes on (the steerpoint: the parked column).
   steerpoint: { north: GROUND_TARGETS.north, east: GROUND_TARGETS.east },
+  // ...or, when the jet is nearer to it than to that, the enemy base.
+  farSteerpoint: { north: ENEMY_BASE.north, east: ENEMY_BASE.east },
+  // One of those behind you and farther than this gives way to the one ahead of you.
+  behindReach: 12000,
   ahead: { depression: 8, most: 15000 }, // used if the steerpoint is out of the pod's sight
   // The jet's own body hides anything higher than this above the jet's level, by direction from the
   // nose (0) round to the tail (180); right is positive. The pod hangs on the right, so left is worse.

@@ -35,6 +35,7 @@ export const STARTUP_ITEMS = [
   { id: 'trap', label: 'Carrier landing' },
   { id: 'challenge', label: 'Landing challenge' },
   { id: 'bombing', label: 'Bombing run' },
+  { id: 'enemy', label: 'Enemy territory' },
   { id: 'refuel', label: 'Refuelling practice' },
   { id: 'high', label: 'Restart at 10,000 ft' },
   { id: 'low', label: 'Restart at 500 ft' },
@@ -54,7 +55,9 @@ export const FIGHT_ITEMS = [
   { id: 'fightMerge', label: 'Head-on pass' },
   { id: 'fightOffense', label: 'You behind the enemy' },
   { id: 'fightDefense', label: 'Enemy behind you' },
+  { id: 'fightBvr', label: 'Radar fight' },
   { id: 'skill', label: 'Enemy' }, // drawn as "Enemy: <skill>"; a press picks the next
+  { id: 'enemyJet', label: 'Enemy jet' }, // "Enemy jet: <name>", for the Radar fight
   { id: 'back', label: 'Back' },
 ];
 
@@ -74,6 +77,7 @@ export const PLAY_ITEMS = [
   { id: 'carrier', label: 'Carrier takeoff' },
   { id: 'trap', label: 'Carrier landing' },
   { id: 'bombing', label: 'Bombing run' },
+  { id: 'enemy', label: 'Enemy territory' },
   { id: 'refuel', label: 'Refuelling practice' },
   { id: 'challenge', label: 'Landing challenge' },
   { id: 'quick', label: 'Quick start (500 m)' },

@@ -8,6 +8,8 @@ import { TRAFFIC } from '../config/traffic.js';
 import { createWrecks } from '../sim/wrecks.js';
 import { booms } from '../sim/booms.js';
 import { buildJet } from './traffic.js';
+import { buildEnemyWreck } from './enemy-model.js';
+import { MOST_JETS } from '../sim/kills.js';
 import { createBillboards } from './billboards.js';
 
 const G = 9.80665;
@@ -22,15 +24,19 @@ export function createWreckView(world) {
   paint.material = paint.material.clone();
   paint.material.color.set(WRECK.charred);
   model.position.set(-CG[0], -CG[1], -CG[2]); // so it tumbles about its centre of gravity
-  const bodies = Array.from({ length: TRAFFIC.count }, () => {
+  const holder = (shape) => {
     const body = new THREE.Group();
-    body.add(model.clone());
+    body.add(shape);
     body.rotation.order = 'YXZ';
     body.scale.setScalar(WRECK.side);
     body.visible = false;
     world.add(body);
     return body;
-  });
+  };
+  // Jets numbered past the circling ones are the enemy area's Su-27s (sim/sky.js).
+  const bodies = Array.from({ length: TRAFFIC.count }, () => holder(model.clone()));
+  const enemies = Array.from({ length: MOST_JETS - TRAFFIC.count }, () => holder(buildEnemyWreck()));
+  let su27 = null; // a fight's Su-27 enemy, built when one is first shot down
 
   const smoke = createBillboards({ most: WRECK.most.smoke });
   const fire = createBillboards({ most: WRECK.most.fire });
@@ -137,14 +143,15 @@ export function createWreckView(world) {
       else burst(w.e, w.u + 4, -w.n, WRECK.impact, true);
     }
 
-    for (const body of bodies) body.visible = false;
-    let used = 0;
+    for (const body of [...bodies, ...enemies]) body.visible = false;
+    if (su27) su27.visible = false;
+    let used = 0, usedEnemy = 0;
     glow.begin();
     for (const w of wrecks.list) {
       const track = tracks.get(w);
       if (!w.down || struck.includes(w)) trail(w, track); // right down to the strike
       if (!w.down) {
-        const body = bodies[used++];
+        const body = w.look === 'su27' ? (su27 ??= holder(buildEnemyWreck())) : w.jet < TRAFFIC.count ? bodies[used++] : enemies[usedEnemy++];
         if (body) {
           body.visible = true;
           body.position.set(w.e, w.u, -w.n);
@@ -169,7 +176,8 @@ export function createWreckView(world) {
     smokes.length = flames.length = 0;
     tracks = new WeakMap();
     for (const sprites of [smoke, fire, glow]) { sprites.begin(); sprites.end(); }
-    for (const body of bodies) body.visible = false;
+    for (const body of [...bodies, ...enemies]) body.visible = false;
+    if (su27) su27.visible = false;
   }
 
   return { update, clear };

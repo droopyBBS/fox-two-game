@@ -11,4 +11,9 @@ export const RADAR = {
   cursorSpeed: 1,     // half scope widths a second with the thumbstick pushed right over
   cursorDeadZone: 0.2, // share of thumbstick travel that does nothing
   cursorSnap: 0.18,   // how near a mark it snaps on, in half scope widths
+  // Track-while-scan (F-16 only): the button above the range buttons. A narrower scan that follows the
+  // bugged jet (or the cursor), and a less firm track: the bugged one is dropped if it turns harder
+  // than maxG between two paints, or after `coast` seconds in the notch (RWS: NOTCH.coast in bvr.js).
+  modeButton: -0.025, // metres down from the screen's top edge, like rangeButtons
+  tws: { azimuth: 25, sweepSpeed: 25, maxG: 4, coast: 1 },
 };

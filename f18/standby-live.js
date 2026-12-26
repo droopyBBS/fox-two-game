@@ -1,9 +1,9 @@
 // The faces of the backup instruments, moving with the flight: attitude, airspeed, altimeter and
-// climb rate. The radar warning scope is only a picture (the game has no threats to show). These are
-// mechanical instruments, so they read with the power off too. Housings: standby.js.
+// climb rate. These are mechanical instruments, so they read with the power off too. Housings:
+// standby.js. The radar warning scope beside them is electric: rwr-scope.js.
 import * as THREE from 'three';
 import { DIALS, DIAL_Z } from './standby.js';
-import { dialFace, attitudeFace, warningScopeFace } from './dial-faces.js';
+import { dialFace, attitudeFace } from './dial-faces.js';
 
 const SIZE = 160; // pixels
 
@@ -11,6 +11,7 @@ export function createF18Standby() {
   const group = new THREE.Group();
   const dials = {};
   for (const [name, [x, y, r]] of Object.entries(DIALS)) {
+    if (name === 'warning') continue;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = SIZE;
     const map = new THREE.CanvasTexture(canvas);
@@ -28,8 +29,6 @@ export function createF18Standby() {
     face(dial.g, SIZE, SIZE);
     dial.map.needsUpdate = true;
   }
-  draw('warning', 0, warningScopeFace());
-
   // r: the jet's readings (sim/flight.js).
   function update(r) {
     const roll = Math.round(r.bank), pitch = Math.round(r.pitch);

@@ -30,7 +30,7 @@ sizes are squeezed to fit under the game's glareshield and between its HUD and r
 | Under it | HUD control panel | hud-panel.js |
 | Bottom centre | MPCD (compass page) | ddu.js, page-hsi.js |
 | Under the left DDI | IFEI: engine window, buttons, fuel and time windows | ifei.js |
-| Under the right DDI | standby attitude and radar warning scope; airspeed, altimeter, climb | standby.js, standby-live.js |
+| Under the right DDI | standby attitude and radar warning scope; airspeed, altimeter, climb | standby.js, standby-live.js, rwr-scope.js |
 | Outboard | fire and master caution, master arm, jettison and gear lights, IR cool, spin | side-columns.js |
 | Hood | wrapped ends, GO/NO GO box, standby compass, striped canopy jettison handle | coaming.js |
 

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { block, cylinder, rounded } from '../cockpit/parts.js';
 import { sheet, INK, PLATE, DIAL } from './panel-kit.js';
 import { paintDials } from './dials.js';
+import { A10_RWR } from '../config/a10-rwr.js';
 
 const BEZEL = 0x2c2f33, BUTTON = 0xa9adb0, BLACK = 0x0c0d0e, KNOB = 0x8d9195, STRUCTURE = 0x747a7e;
 
@@ -34,6 +35,7 @@ function paint(c) {
     c.fill(x, -0.329, 0.027, 0.009, '#0f3b22');
     c.text(label, x, -0.342, 0.0055);
   }
+  c.text('ML', A10_RWR.mlAt[0], A10_RWR.mlAt[1] - 0.0085, 0.0048); // missile launch light (rwr-scope.js)
   // Navigation mode select buttons under the HSI.
   for (const [i, label] of ['HARS', 'EGI', 'TISL', 'STRPT', 'ANCHR', 'TCN', 'ILS'].entries()) {
     const x = i < 3 ? -0.03 + i * 0.03 : -0.045 + (i - 3) * 0.03, y = i < 3 ? -0.583 : -0.601;
@@ -89,7 +91,11 @@ function hardware(solids) {
     solids.add(new THREE.TorusGeometry(r + 0.003, 0.0032, 6, 28), BEZEL, [x, y, PANEL + 0.003]);
     for (const s of [-1, 1]) for (const t of [-1, 1]) solids.add(cylinder(0.0032, 0.0032, 0.003, 6), KNOB, [x + s * (r + 0.002), y + t * (r + 0.002), PANEL + 0.001], [Math.PI / 2, 0, 0]);
   };
-  Object.values(GAUGES).forEach(rim);
+  Object.entries(GAUGES).forEach(([name, at]) => name !== 'rwr' && rim(at));
+  // The warning scope sits flush in its faceplate: a thin ring and the INT knob.
+  const [rx, ry, rr] = GAUGES.rwr;
+  solids.add(new THREE.TorusGeometry(rr + 0.001, 0.0016, 6, 40), BEZEL, [rx, ry, PANEL + 0.0022]);
+  solids.add(cylinder(0.0046, 0.005, 0.008, 12), BLACK, [rx - 0.029, ry + 0.026, PANEL + 0.004], [Math.PI / 2, 0, 0]);
   for (const y of ENGINE.rows) {
     for (const x of ENGINE.columns) {
       solids.add(new THREE.TorusGeometry(ENGINE.radius + 0.0015, 0.0018, 5, 20), BEZEL, [x, y, PANEL + 0.0025]);

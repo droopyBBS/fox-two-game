@@ -1,7 +1,7 @@
 // Draws the hills and mountains from the same heights the physics uses. North is -z, east is +x.
 // The land is built in square pieces around the jet, so it never runs out.
 import * as THREE from 'three';
-import { TERRAIN, corner } from '../sim/terrain.js';
+import { TERRAIN, corner, dryness } from '../sim/terrain.js';
 import { shade } from './mountain-colors.js';
 import { createGroundMaterial, groundUV } from './ground-material.js';
 
@@ -36,6 +36,7 @@ function build(row, column, material) {
   const position = new Float32Array(points * points * 3);
   const normal = new Float32Array(points * points * 3), color = new Float32Array(points * points * 3);
   const uv = new Float32Array(points * points * 2);
+  const dry = new Float32Array(points * points);
   const c = new THREE.Color(), up = new THREE.Vector3();
   for (let i = 0; i < points; i++) {
     for (let j = 0; j < points; j++) {
@@ -49,7 +50,8 @@ function build(row, column, material) {
       normal.set([up.x, up.y, up.z], at);
       // Above (a ridge) or below (a gully) the ground around it.
       const relief = h - (height(i + 1, j) + height(i - 1, j) + height(i, j + 1) + height(i, j - 1)) / 4;
-      shade(h, Math.hypot(north, east), relief, first + i, firstColumn + j, c);
+      dry[i * points + j] = dryness((first + i) * cell, (firstColumn + j) * cell);
+      shade(h, Math.hypot(north, east), relief, first + i, firstColumn + j, dry[i * points + j], c);
       color.set([c.r, c.g, c.b], at);
     }
   }
@@ -58,6 +60,7 @@ function build(row, column, material) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute('dry', new THREE.BufferAttribute(dry, 1));
   geometry.setIndex(index);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(firstColumn * cell, 0, -first * cell);

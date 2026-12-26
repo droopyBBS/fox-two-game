@@ -21,6 +21,7 @@ import { createMenu } from './ui/menu.js';
 import { createDesktopInput } from './input/desktop.js';
 import { createExternalView } from './ui/external-view.js';
 import { createFlight } from './flight-loop.js';
+import { enemyBase } from './sim/enemy-base.js';
 import { createStartup } from './sim/engine-start.js';
 import { createCanopy } from './sim/canopy.js';
 import { createRadioSession } from './audio/radio-session.js';
@@ -78,7 +79,7 @@ const flight = createFlight(controls, jet, plane, world, (start) => { // what th
   radio.reset(start.onGround, start.cleared);
   radar.reset();
   tutorial.restarted();
-});
+}, enemyBase);
 const { aircraft } = flight;
 flight.useLock(radar.lock.id); // missiles go for the radar lock
 

@@ -23,7 +23,7 @@ import { createMeatball } from './world/meatball.js';
 import { createCatapultView } from './world/catapult-view.js';
 import { startInfo } from './sim/starts.js';
 import { armament } from './sim/arming.js';
-import { createFightFlight } from './fight-flight.js';
+import { createOpponents } from './opponents.js';
 import { createTankerFlight } from './tanker-flight.js';
 import { createFixedSteps } from './sim/fixed-steps.js';
 
@@ -31,7 +31,8 @@ import { createFixedSteps } from './sim/fixed-steps.js';
 const attitude = (s, out) => out.set(s[sim.Q2], -s[sim.Q3], -s[sim.Q1], s[sim.Q0]);
 
 // onRestart({ cold, onGround, cleared }) (see sim/starts.js) is told about every restart, including the first.
-export function createFlight(controls, jet, plane, world, onRestart) {
+// base: the enemy base (sim/enemy-base.js), for its jets.
+export function createFlight(controls, jet, plane, world, onRestart, base) {
   const aircraft = sim.createAircraft();
   const previous = new Float64Array(aircraft.state.length); // one physics step ago
   const before = new THREE.Quaternion();
@@ -52,15 +53,16 @@ export function createFlight(controls, jet, plane, world, onRestart) {
   const weapons = createWeaponFlight(world, plane); // the selector and the missiles
   const counter = createCountermeasureFlight(world); // chaff and flares
   const carrier = createCarrierFlight(createMeatball(world), createCatapultView(world)); // the catapult, the wires, the landing aid
-  const fight = createFightFlight(world); // the 1v1 fight and its enemy
+  const fight = createOpponents(world, base); // the 1v1 fight, and the enemy area's jets
   const tanker = createTankerFlight(world); // mid-air refuelling
   let breakage = null; // what broke last, for the sound: 'wing', 'wingDug' or 'gear'
   let wings = 0; // wings lost so far this flight
   let beginner = false; // easy flying: some leveling, and no blacking out
 
-  // where: 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', a kind of fight (config/fight.js), or an altitude for level flight. Left out, the last start is used again.
+  // where: 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', 'enemy', a kind of fight (config/fight.js), or an altitude for level flight. Left out, the last start is used again.
   function restart(where = start) {
-    if (!fight.canFly(where)) { where = F16.quickStartAltitude; say('FIGHTS ARE F-16 ONLY FOR NOW', performance.now()); }
+    const refused = fight.refuses(where);
+    if (refused) { where = F16.quickStartAltitude; say(refused, performance.now()); }
     if (!tanker.canFly(where)) { where = F16.quickStartAltitude; say('REFUELLING: F-16 AND A-10 ONLY', performance.now()); }
     start = where;
     tanker.reset(where);
@@ -97,13 +99,13 @@ export function createFlight(controls, jet, plane, world, onRestart) {
     weapons.reset(where === 'bombing', fight.lend(where));
     counter.reset();
     const fightNote = fight.reset(aircraft, where);
-    if (fightNote) say(fightNote, performance.now());
+    if (fightNote) say(fightNote, performance.now(), fight.noteTime());
     armament.reset(where); // MASTER ARM and LASER ARM: off on the ground, on ready to fight
   }
 
-  function say(text, now) {
+  function say(text, now, lasts = 3000) {
     message = text;
-    messageUntil = now + 3000;
+    messageUntil = now + lasts;
   }
 
   function advance(dt, now) {

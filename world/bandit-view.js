@@ -1,5 +1,6 @@
-// What the enemy jet looks like (the F-16 outside model in desert paint), its afterburner and gun
-// flash, and the smoke and fire of a damaged jet (either one). Sits in the world group.
+// What an enemy jet looks like (in a 1v1 fight the F-16 outside model in desert paint, or the model
+// it is given), its afterburner and gun flash, and the smoke and fire of a damaged jet (either one).
+// Sits in the world group.
 import * as THREE from 'three';
 import { CG } from '../config/landing-gear.js';
 import * as sim from '../sim/flight.js';
@@ -11,7 +12,7 @@ const PAINT = [0.85, 0.68, 0.46]; // multiplies the grey paint: a sandy "aggress
 const PUFFS = 500;
 // By damage stage (sim/damage.js): seconds between puffs (0: none), shade, size in metres.
 const SMOKE = [null, [0.05, 0.6, 2.5], [0.035, 0.3, 3.5], [0.02, 0.07, 5]];
-const NOZZLE = -9, NOSE = 4; // metres ahead of the centre of gravity
+const NOSE = 4; // metres ahead of the centre of gravity
 
 const attitude = (s, out) => out.set(s[sim.Q2], -s[sim.Q3], -s[sim.Q1], s[sim.Q0]);
 
@@ -21,10 +22,15 @@ function paint(jet) {
   colors.needsUpdate = true;
 }
 
-export function createBanditView(world) {
+// The 1v1 fight's enemy. nozzles: [forward, right, down] from the centre of gravity.
+function f16Look() {
   const model = buildJet();
   paint(model);
   model.position.set(-CG[0], -CG[1], -CG[2]); // so it turns about its centre of gravity
+  return { model, nozzles: [[-9, 0, 0]] };
+}
+
+export function createBanditView(world, { model, nozzles } = f16Look()) {
   const jet = new THREE.Group();
   jet.add(model);
   jet.visible = false;
@@ -37,9 +43,9 @@ export function createBanditView(world) {
   const owed = [0, 0]; // one per trail: the enemy's and yours
   const before = new THREE.Quaternion(), after = new THREE.Quaternion();
 
-  // A point so many metres ahead of a jet's centre, in the drawing's axes.
-  function along(s, metres) {
-    const [n, e, d] = turn([s[sim.Q0], s[sim.Q1], s[sim.Q2], s[sim.Q3]], [metres, 0, 0]);
+  // A point [forward, right, down] from a jet's centre, in the drawing's axes.
+  function along(s, point) {
+    const [n, e, d] = turn([s[sim.Q0], s[sim.Q1], s[sim.Q2], s[sim.Q3]], point);
     return [s[sim.E] + e, s[sim.ALT] - d, -(s[sim.N] + n)];
   }
 
@@ -50,7 +56,7 @@ export function createBanditView(world) {
       [enemy && enemy.alive ? enemy : null, mine].forEach((source, k) => {
         const S = source && SMOKE[source.stage];
         if (!S) { owed[k] = 0; return; }
-        const [x, y, z] = along(source.state, NOZZLE);
+        const [x, y, z] = along(source.state, nozzles[0]);
         for (owed[k] += dt; owed[k] >= S[0]; owed[k] -= S[0]) {
           if (puffs.length >= PUFFS) puffs.shift();
           puffs.push({ x, y, z, age: 0, shade: S[1], size: S[2] });
@@ -64,8 +70,8 @@ export function createBanditView(world) {
         smoke.add(p.x, p.y, p.z, p.size * (0.5 + p.age * 0.5), p.shade, p.shade, p.shade, 0.6 * (1 - p.age / 6));
       }
       smoke.end();
-      if (enemy?.alive && enemy.burner) glow.add(...along(enemy.state, NOZZLE), 1.6, 1, 0.55, 0.2, 0.9);
-      if (enemy?.alive && enemy.firing) glow.add(...along(enemy.state, NOSE), 1.5 + Math.random(), 1, 0.8, 0.35, 1);
+      if (enemy?.alive && enemy.burner) for (const n of nozzles) glow.add(...along(enemy.state, n), 1.6, 1, 0.55, 0.2, 0.9);
+      if (enemy?.alive && enemy.firing) glow.add(...along(enemy.state, [NOSE, 0, 0]), 1.5 + Math.random(), 1, 0.8, 0.35, 1);
       glow.end();
     },
     // Where to draw the enemy: t of the way from one physics step (previous) to the next (state).

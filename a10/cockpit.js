@@ -22,6 +22,7 @@ import { buildA10HudFrame, addA10Mirrors, createA10HudTint } from './hud-frame.j
 import { createA10Instruments } from './instruments.js';
 import { createA10Displays } from './mfcd.js';
 import { createA10Pod } from './pod.js';
+import { createA10Rwr } from './rwr-scope.js';
 import { createA10RefuelDoor } from './refuel-door.js';
 import { createA10RefuelLights } from './refuel-lights.js';
 import { createA10SlipwayLights } from './slipway-lights.js';
@@ -61,10 +62,12 @@ export function createA10Cockpit() {
   // The moving instruments and the two displays, fed together (main.js: userData.glass and fuel).
   const dials = createA10Instruments();
   const displays = createA10Displays();
+  const warning = createA10Rwr(); // the radar warning scope
   const glass = {
     update(r, startup) {
       dials.update(r, startup);
       displays.update(r, startup.avionics('mfd'));
+      warning.update(r, startup);
       fans.setEngine(startup); // the fans turn with its RPM (their update comes as nozzle.update)
     },
     set: dials.set,
@@ -87,7 +90,7 @@ export function createA10Cockpit() {
       wheels.mains[1].visible = !state?.gearOff && state?.wingR !== 1;
     },
   };
-  cockpit.add(stickPivot, lever, housing, gearLever.group, canopyLever.group, switches.group, dials.group, displays.group, wheels.group, fans.group, pod, refuelDoor.group, statusLights.group, nightLights.group);
+  cockpit.add(stickPivot, lever, housing, gearLever.group, canopyLever.group, switches.group, dials.group, displays.group, warning.group, wheels.group, fans.group, pod, refuelDoor.group, statusLights.group, nightLights.group);
 
   const pilot = createPilot(stickPivot, lever);
   pilot.group.position.y = -COCKPIT.pilotDrop;

@@ -52,17 +52,14 @@ export function paintDials(c) {
   face('hsi', {});
   for (const name of ['hydLeft', 'hydRight']) face(name, { ticks: [210, 510, 60], labels: [[270, '2'], [360, '3'], [450, '4']] });
   face('fuel', { ticks: [210, 510, 30], labels: every(SCALES.fuel, [0, 0.2, 0.4, 0.6, 0.8, 1], (v) => String(Math.round(v * 5))), title: 'FUEL', title2: 'LBS x1000' });
-  // Radar warning receiver: green rings, no contacts.
+  // Radar warning receiver (IP-1310/ALR indicator): its square faceplate and the unlit glass. The
+  // live picture is rwr-scope.js.
   const [x, y, r] = GAUGES.rwr;
-  c.disc(x, y, r, '#04140a');
-  for (const k of [0.25, 0.62, 0.95]) {
-    c.g.strokeStyle = '#1f7a3f';
-    c.g.lineWidth = 2;
-    c.g.beginPath(); c.g.arc(c.X(x), c.Y(y), r * k * c.k, 0, Math.PI * 2); c.g.stroke();
-  }
-  c.fill(x, y, r * 1.9, 0.0008, '#1f7a3f');
-  c.fill(x, y, 0.0008, r * 1.9, '#1f7a3f');
-  c.text('RWR', x, y - r - 0.007, 0.005, INK);
+  c.fill(x, y, 0.074, 0.07, '#24282c');
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) if (sx !== -1 || sy !== 1) c.screw(x + sx * 0.0325, y + sy * 0.03);
+  c.disc(x, y, r, '#050b07');
+  c.text('ALR-69', x + 0.027, y - 0.0315, 0.0042, INK); // the top is hidden by the FIRE handle
+  c.text('INT', x - 0.032, y + 0.0165, 0.0038, INK);
   ENGINE.names.forEach((row, i) => row.forEach((name, j) => {
     const [scale, values, label, title, arcs] = ENGINE_DIALS[name.replace(/[LR]$/, '')];
     c.dial(ENGINE.columns[j], ENGINE.rows[i], ENGINE.radius, {

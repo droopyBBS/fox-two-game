@@ -9,6 +9,7 @@ import { DAYLIGHT } from '../config/daylight.js';
 import { hourAt, drawSlider } from './menu-slider.js';
 import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOADOUT_ITEMS, SU27_LOADOUT_ITEMS, STARTUP_ITEMS, FIGHT_ITEMS, RESULT_ITEMS, panelHeight, pointAt } from './menu-layout.js';
 import { skill } from '../sim/bandit-pilot.js';
+import { enemyKind } from '../sim/enemy-kind.js';
 import { drawSplit } from './menu-rows.js';
 
 // Pages that open from a row, and the title of each list.
@@ -62,7 +63,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   function draw() {
     if (onLoadoutPage() && items !== loadoutRows()) { items = loadoutRows(); fit(); } // the jet was just changed
     const level = Math.round(volume() * 100);
-    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${captions.isOn()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${verdict}`;
+    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${captions.isOn()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${enemyKind.name()}/${verdict}`;
     if (drawn === state) return;
     drawn = state;
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -83,7 +84,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
       g.fillStyle = on ? (i === selected ? '#b03a3a' : '#7d2f2f') : i === selected ? '#2f7d46' : '#232c38';
       g.fillRect(20, top + 5, canvas.width - 40, MENU.rowHeight - 10);
       g.fillStyle = '#fff';
-      g.fillText(item.id === 'noMic' ? `No microphone: ${on ? 'ON' : 'OFF'}` : item.id === 'captions' ? `Captions: ${captions.isOn() ? 'ON' : 'OFF'}` : item.id === 'airframe' ? `Jet: ${jetName()}` : item.id === 'skill' ? `Enemy: ${skill.name()}` : item.label, canvas.width / 2, top + MENU.rowHeight / 2);
+      g.fillText(item.id === 'noMic' ? `No microphone: ${on ? 'ON' : 'OFF'}` : item.id === 'captions' ? `Captions: ${captions.isOn() ? 'ON' : 'OFF'}` : item.id === 'airframe' ? `Jet: ${jetName()}` : item.id === 'skill' ? `Enemy: ${skill.name()}` : item.id === 'enemyJet' ? `Enemy jet: ${enemyKind.name()}` : item.label, canvas.width / 2, top + MENU.rowHeight / 2);
     });
     texture.needsUpdate = true;
   }
@@ -211,7 +212,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     if (!text) return;
     verdict = text;
     // After a loss the next fight is already loaded behind it, so there is nothing to keep flying.
-    items = text === 'YOU WON' ? RESULT_ITEMS : LOST_ITEMS;
+    items = text === 'YOU WON' || text === 'AREA CLEAR' ? RESULT_ITEMS : LOST_ITEMS;
     trail = [ITEMS];
     setOpen(true);
   }

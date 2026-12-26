@@ -2,7 +2,7 @@
 // The hour is picked on the menu slider and stays put while flying.
 import * as THREE from 'three';
 import { DAYLIGHT } from '../config/daylight.js';
-import { lookAt, sunAt } from './daylight-curve.js';
+import { lookAt, sunAt, starShow } from './daylight-curve.js';
 import { createSun } from './sun.js';
 
 const SKY_RADIUS = 80000; // the same sphere as the sky in world.js
@@ -22,11 +22,15 @@ export function createDaylight(scene, { hemi, sun }, sky) {
     const up = 0.02 + Math.random() * 0.98, spin = Math.random() * Math.PI * 2, flat = Math.sqrt(1 - up * up);
     starPosition.push(Math.cos(spin) * flat * SKY_RADIUS * 0.98, up * SKY_RADIUS * 0.98, Math.sin(spin) * flat * SKY_RADIUS * 0.98);
   }
+  // Each star's colour carries its own see-through (the fourth number), turned down near the sun.
+  const starColor = new THREE.Float32BufferAttribute(new Array(DAYLIGHT.stars * 4).fill(1), 4);
+  const starWays = Array.from({ length: DAYLIGHT.stars }, (_, i) => starPosition.slice(i * 3, i * 3 + 3).map((v) => v / (SKY_RADIUS * 0.98)));
   const starGeometry = new THREE.BufferGeometry();
   starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPosition, 3));
+  starGeometry.setAttribute('color', starColor);
   const starMaterial = new THREE.PointsMaterial({
     color: 0xffffff, size: DAYLIGHT.starSize, sizeAttenuation: false, transparent: true, opacity: 0,
-    fog: false, depthWrite: false,
+    fog: false, depthWrite: false, vertexColors: true,
   });
   const stars = new THREE.Points(starGeometry, starMaterial);
   stars.renderOrder = -1.9; // after the sky sphere
@@ -58,7 +62,10 @@ export function createDaylight(scene, { hemi, sun }, sky) {
     sun.position.set(...look.direction);
     starMaterial.opacity = look.stars;
     stars.visible = look.stars > 0.01;
-    disc.set(sunAt(current));
+    const sunLook = sunAt(current);
+    disc.set(sunLook);
+    starWays.forEach((way, i) => starColor.setW(i, starShow(way, sunLook)));
+    starColor.needsUpdate = true;
   }
 
   set(current);

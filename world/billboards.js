@@ -77,6 +77,8 @@ export function createBillboards({ most, additive = false, lumpy = true, minAngl
     },
     end() {
       geometry.instanceCount = n;
+      // Send only the part in use: the buffers can be large.
+      for (const a of [spotAttribute, tintAttribute]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, n) * 4); }
       spotAttribute.needsUpdate = true;
       tintAttribute.needsUpdate = true;
     },

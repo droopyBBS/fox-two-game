@@ -35,8 +35,36 @@ function put(target, source) {
   }
 }
 
+// The values the picked jet has changed that an enemy's flying and shooting read live.
+let changed = null;
+function differences(target, source, out) {
+  for (const key of Object.keys(target)) {
+    if (!(key in source)) continue;
+    const own = target[key], f16 = source[key];
+    if (plain(own) && plain(f16)) differences(own, f16, out);
+    else if (JSON.stringify(own) !== JSON.stringify(f16)) out.push({ target, key, own, f16 });
+  }
+  return out;
+}
+
+// Runs fn with the F-16's flight and gun numbers in place, whatever you fly: the enemy jets fly and
+// shoot on those (sim/enemy-jets.js).
+export function asF16(fn) {
+  if (current === 'f16') return fn();
+  changed ??= [...differences(F16, base.f16, []), ...differences(GUN, base.gun, []), ...differences(FLAPS, base.flaps, [])];
+  for (const c of changed) c.target[c.key] = c.f16;
+  refreshBody();
+  try {
+    return fn();
+  } finally {
+    for (const c of changed) c.target[c.key] = c.own;
+    refreshBody();
+  }
+}
+
 export function selectAirframe(id) {
   if (!AIRFRAMES[id]) return current;
+  changed = null;
   put(F16, base.f16);
   put(PLAYER_HITBOX, base.hitbox);
   put(F16, AIRFRAMES[id].f16 ?? {});

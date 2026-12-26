@@ -13,6 +13,8 @@ import { airframe } from '../sim/airframe.js';
 import { drawSu27Radar } from '../su27/page-radar.js';
 import { su27Wcs } from '../sim/su27-wcs.js';
 import { armament } from '../sim/arming.js';
+import { amraamCues } from '../sim/amraam-cues.js';
+import { drawAmraamRadar } from './radar-amraam.js';
 
 const WIDE = 512, TALL = 500;
 const LEFT = 36, RIGHT = 476, TOP = 98, BOTTOM = 458; // the scope itself
@@ -91,7 +93,7 @@ export function createRadarScreen() {
     const range = radar.range();
     const miles = Math.round(range / 1852);
     const contacts = radar.contacts();
-    words('RADAR', 80, 76);
+    words(radar.tws() ? 'TWS' : 'RWS', 34, beside(RADAR.modeButton)); // next to its button
     words(`${miles} NM`, WIDE / 2, 76);
     words(`TGT ${contacts.length}`, WIDE - 80, 76);
     for (const a of [-60, 0, 60]) words(String(Math.abs(a)), across(a), BOTTOM + 22);
@@ -100,6 +102,8 @@ export function createRadarScreen() {
     words('▲', 18, beside(RADAR.rangeButtons.rangeUp));
     words('▼', 18, beside(RADAR.rangeButtons.rangeDown));
 
+    for (const edge of radar.scan() ?? []) line(across(edge), TOP, across(edge), BOTTOM, GREEN, 3);
+
     // Where the antenna is pointing.
     const x = across(radar.antenna());
     line(x, TOP, x, BOTTOM, '#2a8', 3);
@@ -107,9 +111,16 @@ export function createRadarScreen() {
     for (const c of contacts) {
       const cx = across(c.azimuth), cy = along(c.range / range);
       const turn = (c.course * Math.PI) / 180;
-      const locked = c.id === lock.id();
-      ctx.fillStyle = locked ? RED : WHITE;
+      const bugged = radar.tws() && c.id === lock.id(), locked = !bugged && c.id === lock.id();
+      ctx.fillStyle = locked ? RED : bugged ? AMBER : WHITE;
       ctx.fillRect(cx - 9, cy - 9, 18, 18);
+      if (bugged) { // the F-16's ring round the bugged track
+        ctx.strokeStyle = WHITE;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 19, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (locked) {
         ctx.strokeStyle = RED;
         ctx.lineWidth = 4;
@@ -118,6 +129,8 @@ export function createRadarScreen() {
       line(cx, cy, cx + Math.sin(turn) * 32, cy - Math.cos(turn) * 32, WHITE, 4); // its heading
       words(String(Math.round((c.altitude * 3.28084) / 1000)), cx, cy + 27, WHITE, 30); // thousands of feet
     }
+    const amraam = amraamCues.info(); // with the AIM-120 picked (radar-amraam.js)
+    if (amraam) drawAmraamRadar(ctx, { left: LEFT, right: RIGHT, top: TOP, bottom: BOTTOM, across, along }, amraam, contacts, range);
     // The thumbstick's circle: amber and thicker once it is on a plane.
     const at = cursor.at(), locked = cursor.target() !== null;
     ctx.strokeStyle = locked ? AMBER : GREEN;
@@ -145,7 +158,9 @@ export function createRadarScreen() {
     }
     if (active && tapped === 'rangeUp') radar.changeRange(1);
     if (active && tapped === 'rangeDown') radar.changeRange(-1);
-    radar.update(active ? dt : 0, r, targets);
+    if (active && tapped === 'radarMode' && airframe() === 'f16') radar.toggleMode(); // the F-16's only
+    radar.update(active ? dt : 0, r, targets, { bug: lock.id(), aim: cursor.at().x * RADAR.azimuth });
+    amraamCues.scale(radar.range());
     lock.keep(radar.seen(r, targets));
     const ground = tgp.on(); // ground mode: the thumbstick is the pod's, and the air lock stays as it is
     if (ground) cursor.drop();

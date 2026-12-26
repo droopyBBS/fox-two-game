@@ -21,6 +21,10 @@ import { GBU12 } from './config/gbu12.js';
 import { shake } from './ui/vibration.js';
 import { booms } from './sim/booms.js';
 import { su27Wcs } from './sim/su27-wcs.js';
+import { amraamCues } from './sim/amraam-cues.js';
+import { yourLock } from './sim/bandit-bvr.js';
+import { trackWhileScan } from './sim/radar.js';
+import { weaponLine } from './sim/weapon-line.js';
 
 const ORDER = ['gun', 'aim9', 'aim120', 'gbu12'];
 const order = () => F16.weapons ?? ORDER; // another jet's selector (config/su27-flight.js)
@@ -95,7 +99,9 @@ export function createWeaponFlight(world, plane) {
       const armed = !F16.armSwitches ? 'RDY' : { arm: 'RDY', sim: 'SIM', off: '' }[armament.master()];
       return { name: GBU12.name, left, cue: !left ? 'EMPTY' : tgp.on() ? armed : 'SEL A-G', ready: false, tone: false, bomb: bombs.status(), launches, ...heard };
     }
-    return { name: MISSILES[weapon].name, left: missiles.left(weapon), cue, ready: seen !== null, tone: seen !== null && weapon === 'aim9', launches, ...heard };
+    // The F-16's AIM-120 symbols; its SHOOT waits for the launch zone (you may still fire outside it).
+    const amraam = amraamCues.info(), outOfZone = !!amraam && !amraam.aim?.inRange;
+    return { name: MISSILES[weapon].name, ...weaponLine({ type: weapon, seen, left: missiles.left(weapon), cue, outOfZone }), amraam, launches, ...heard };
   }
 
   return {
@@ -109,15 +115,18 @@ export function createWeaponFlight(world, plane) {
       const own = { q, north: s[sim.N], east: s[sim.E], up: s[sim.ALT], vn, ve, vu: -vd };
       if (F16.wcs === 'su27') seen = su27Wcs.step(dt, { weapon, own, lock: lock(), seconds: clock.seconds, free, left: missiles.left(weapon) });
       else seen = free ? aim(own) : null;
+      yourLock.id = trackWhileScan.on ? null : lock(); // the enemy's warning receiver shows a lock, not a TWS bug
       tgp.step(dt, own, { x: input.podX, y: input.podY }, clock.seconds); // the targeting pod
       followMode();
-      if (input.fire && !triggerWas && free && seen !== null && armament.live() && missiles.fire(weapon, own, seen)) {
+      const aimed = seen; // a radar missile needs the lock kept on it (sim/missile-datalink.js)
+      if (input.fire && !triggerWas && free && seen !== null && armament.live() && missiles.fire(weapon, own, seen, () => lock() === aimed)) {
         launches++;
         shake(MISSILES.shake.launch.seconds, MISSILES.shake.launch.strength); // the thump as it drops away
       }
       triggerWas = input.fire;
       const out = missiles.step(dt, clock.seconds, lock());
       if (F16.wcs === 'su27') su27Wcs.watch(missiles.flying(), lock());
+      amraamCues.step(dt, { on: airframe() === 'f16' && weapon === 'aim120', own, lock: lock(), seconds: clock.seconds, flying: missiles.flying(), left: missiles.left('aim120') });
       bursts.push(...out.bursts);
       const ears = [own.north, own.east, own.up];
       const away = (p) => Math.hypot(p[0] - own.north, p[1] - own.east, p[2] - own.up);
@@ -127,7 +136,7 @@ export function createWeaponFlight(world, plane) {
         heard.releases++; // the rack's clunk: a bomb has no motor, so no launch sound
         shake(GBU12.shake.seconds, GBU12.shake.strength);
       }
-      for (const p of bomb.impacts) booms.add('bomb', p, ears, clock.seconds);
+      for (const p of bomb.impacts) { booms.add('bomb', p, ears, clock.seconds); sky.blast(p, clock.seconds); }
       for (const p of out.ignited) {
         heard.ignitions++;
         if (away(p) < 60) shake(MISSILES.shake.ignite.seconds, MISSILES.shake.ignite.strength); // the motor lights close to you
@@ -151,10 +160,11 @@ export function createWeaponFlight(world, plane) {
       stores.update((station) => loadout.on(station), (station) => loadout.slots(station), { '-1': !!surfaces?.wingL, 1: !!surfaces?.wingR });
     },
     gunSelected: () => weapon === 'gun',
-    incoming: () => missiles.flying().findLast((m) => m.target !== null) ?? null, // the newest still after someone
+    // The newest still after someone that the enemy can know of: a radar missile only once it is active.
+    incoming: () => missiles.flying().filter((m) => m.target !== null && (!MISSILES[m.type].active || m.active)),
     status, // for the HUD and the seeker sound
     takeThud: () => { const was = thud; thud = null; return was; },
     // bombing: this is the "Bombing run" start, which hangs bombs on for the flight. lend: a fight's stores.
-    reset(bombing = false, lend = null) { const kind = bombing ? 'bombing' : lend ? 'fight' : null; if (kind !== lentFor) loadout.lend(null); lentFor = kind; loadout.lend(bombing ? GBU12.lend[airframe()] : lend, airframe()); tgp.reset(); mfdPages.reset(); su27Wcs.reset(); bombs.reset(); groundWas = false; missiles.reset(); view.clear(); wrecks.clear(); booms.clear(); thud = null; ground.clear(); bursts.length = 0; weapon = 'gun'; launches = 0; Object.assign(heard, { releases: 0, ignitions: 0, roar: 0 }); triggerWas = cycleWas = false; seen = null; },
+    reset(bombing = false, lend = null) { const kind = bombing ? 'bombing' : lend ?? null; if (kind !== lentFor) loadout.lend(null); lentFor = kind; loadout.lend(bombing ? GBU12.lend[airframe()] : lend, airframe()); tgp.reset(); mfdPages.reset(); su27Wcs.reset(); amraamCues.reset(); bombs.reset(); groundWas = false; missiles.reset(); view.clear(); wrecks.clear(); booms.clear(); thud = null; ground.clear(); bursts.length = 0; weapon = 'gun'; launches = 0; Object.assign(heard, { releases: 0, ignitions: 0, roar: 0 }); triggerWas = cycleWas = false; seen = null; },
   };
 }

@@ -1,7 +1,7 @@
-// Round instrument faces for the Hornet: stand-by airspeed, altimeter, climb rate, attitude, the
-// radar warning scope, the clock, and the small gauges on the angled panels. Printed pictures with
+// Round instrument faces for the Hornet: stand-by airspeed, altimeter, climb rate, attitude,
+// the clock, and the small gauges on the angled panels. Printed pictures with
 // the needle fixed at a sensible resting place (they are not connected to the flight).
-import { WHITE, GREEN, AMBER, RED, INK } from './panel-faces.js';
+import { WHITE, AMBER, RED, INK } from './panel-faces.js';
 
 const rad = (deg) => (deg * Math.PI) / 180;
 
@@ -48,16 +48,6 @@ export const attitudeFace = (roll = 0.05, pitch = 0.1) => (g, w, h) => {
   g.strokeStyle = AMBER; g.lineWidth = r * 0.07;
   g.beginPath(); g.moveTo(cx - r * 0.5, cy); g.lineTo(cx - r * 0.15, cy); g.lineTo(cx - r * 0.15, cy + r * 0.1); g.moveTo(cx + r * 0.5, cy); g.lineTo(cx + r * 0.15, cy); g.lineTo(cx + r * 0.15, cy + r * 0.1); g.stroke();
   g.strokeStyle = '#b4b9bf'; g.lineWidth = r * 0.06; g.beginPath(); g.arc(cx, cy, r * 0.93, 0, Math.PI * 2); g.stroke();
-};
-
-// Radar warning receiver scope: green rings, a cross and a few lit threat marks.
-export const warningScopeFace = () => (g, w, h) => {
-  const cx = w / 2, cy = h / 2, r = w / 2;
-  g.fillStyle = '#031208'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#1a7a3a'; g.lineWidth = r * 0.03;
-  for (const f of [0.3, 0.6, 0.9]) { g.beginPath(); g.arc(cx, cy, r * f, 0, Math.PI * 2); g.stroke(); }
-  g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r); g.stroke();
-  g.fillStyle = GREEN; g.beginPath(); g.moveTo(cx, cy - r * 0.12); g.lineTo(cx - r * 0.08, cy + r * 0.08); g.lineTo(cx + r * 0.08, cy + r * 0.08); g.fill();
 };
 
 // Round clock with twelve marks and two hands.

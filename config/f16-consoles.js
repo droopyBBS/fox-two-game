@@ -75,8 +75,8 @@ const lamps = (labels, cols, rows) => labels.map((label, i) =>
 
 // Left angled panel, under the jettison panel and the gear handle.
 export const LEFT_AUX = [
-  r('THREAT', [-0.114, -0.050], [-0.006, -0.070], [['button', 0.28, 0.42, 'SRCH'], ['button', 0.72, 0.42, 'ACT'],
-    ['button', 0.28, 0.76, 'ALT'], ['button', 0.72, 0.76, 'PWR']]),
+  r('THREAT', [-0.114, -0.050], [-0.006, -0.070], [['button', 0.28, 0.42, 'SRCH', 'twaSearch'], ['button', 0.72, 0.42, 'ACT', 'twaAct'],
+    ['button', 0.28, 0.76, 'ALT', 'twaAlt'], ['button', 0.72, 0.76, 'PWR', 'twaPower']]),
   r('ALT GEAR', [-0.114, -0.050], [-0.072, -0.118], [['handle', 0.5, 0.65, '']]),
   r('CMDS', [-0.046, 0.114], [-0.006, -0.068], [['window', 0.16, 0.36, 'CH'], ['window', 0.42, 0.36, 'FL'], ['knob', 0.66, 0.36, 'PRGM'],
     ['knob', 0.87, 0.36, 'MODE'], ...toggles(0.73, 'CH', 'FL', 'JMR', 'RWR', 'MWS')]),

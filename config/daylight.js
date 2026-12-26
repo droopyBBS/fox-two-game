@@ -21,6 +21,7 @@ export const DAYLIGHT = {
     haloSize: 30,       // how wide the whole halo is
     gone: -1.5,         // at this height above the horizon and lower it is not drawn
     full: 0,            // from this height up it is at full strength
+    starsClear: [9, 15], // degrees from the sun's middle: no stars inside the first, all of them past the second
     // [height above the horizon, disc colour, halo colour, halo strength]: between two the values are mixed.
     keys: [[0, 0xff8a3c, 0xff6a28, 0.9], [8, 0xffd08a, 0xffb060, 0.8], [25, 0xfff6de, 0xffeac4, 0.7]],
   },

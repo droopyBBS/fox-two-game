@@ -23,7 +23,7 @@ function inside(x, y, polygon) {
 // Height of the flight deck above the sea at this place, or minus infinity if there is no deck.
 export function deckAt(north, east) {
   const { x, y } = toDeck(north, east);
-  return Math.abs(x) <= CARRIER.length / 2 && inside(x, y, outline) ? deckHeight : -Infinity;
+  return Math.abs(x) <= CARRIER.length / 2 && Math.abs(y) <= CARRIER.width && inside(x, y, outline) ? deckHeight : -Infinity;
 }
 
 // The landing strip's own axes: "along" runs from its start towards the bow end, "across" to the
