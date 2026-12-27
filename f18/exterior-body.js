@@ -1,76 +1,60 @@
-// The Hornet's fuselage: nose and radome, the open top for the canopy, the high rear spine,
-// the two intakes under the leading-edge extensions, the engine pipes and the tail hook.
+// The Hornet's fuselage: radome and nose, the open top for the canopy, the back, the panel seams
+// and the tail hook. The intakes and engine bays are exterior-intake.js, the extensions beside the
+// cockpit exterior-lex.js.
 import * as THREE from 'three';
 import { block } from '../cockpit/parts.js';
 import { F18 } from './exterior-numbers.js';
-import { PAINT, skin, ring, smoothRows, bands, rod, pipe } from './shapes.js';
+import { PAINT, ring, rod } from './shapes.js';
+import { BODY, loft, tone, seam, bodyPoint } from './loft.js';
 import { buildWindscreenDeck } from './windscreen-deck.js';
 import { buildSpine } from './spine.js';
-import { foil } from '../cockpit/exterior-shapes.js';
 
 const SIDES = 40;
-const SPLIT = [[0, 0.2, PAINT.top], [0.2, 0.38, PAINT.side], [0.38, 0.62, PAINT.belly], [0.62, 0.8, PAINT.side], [0.8, 1, PAINT.top]];
 
 export function buildBody(solids) {
   fuselage(solids);
   buildSpine(solids);
   buildWindscreenDeck(solids);
-  for (const side of [-1, 1]) {
-    lerx(solids, side);
-    intake(solids, side);
-    engine(solids, side);
-  }
+  seams(solids);
   hook(solids);
 }
 
 function fuselage(solids) {
   const { front, back } = F18.opening;
-  const rows = smoothRows(F18.body).map(([z, half, top, bottom, n]) => {
+  const rows = BODY.map(([z, half, top, bottom, n]) => {
     const open = z >= front - 1e-6 && z <= back + 1e-6;
     return ring(0, half, top, bottom, n, open ? F18.opening.half : 0, SIDES).map(([x, y]) => [x, y, z]);
   });
-  const split = rows.findIndex((r) => r[0][2] > F18.radomeEnd);
-  bands(solids, rows.slice(0, split), [[0, 1, PAINT.radome]]);
-  bands(solids, rows.slice(split - 1), SPLIT);
-}
-
-// The flat shelf that runs from beside the windscreen out into the leading edge of the wing.
-function lerx(solids, side) {
-  const [a, b] = F18.lerx;
-  const f = foil([
-    { at: [side * a[0], a[1]], lead: a[2], trail: a[3], thick: a[4] },
-    { at: [side * b[0], b[1]], lead: b[2], trail: b[3], thick: b[4] },
-  ]);
-  solids.add(f.side(1), PAINT.top);
-  solids.add(f.side(-1), PAINT.belly);
-}
-
-// A boxy duct under the shelf. The lip leans back at the top, and a dark mouth sits just inside it.
-function intake(solids, side) {
-  const first = F18.intake[0][0];
-  const lean = (z, y, bottom) => z + F18.lipLean * (y - bottom) * Math.max(0, 1 - (z - first) / F18.lipLength);
-  const rows = smoothRows(F18.intake).map(([z, cx, half, top, bottom]) =>
-    ring(cx, half, top, bottom, 4, 0, 20).map(([x, y]) => [side * x, y, lean(z, y, bottom)]));
-  solids.add(skin(rows), PAINT.side);
-  const mouth = rows[0].map(([x, y, z]) => {
-    const [cx, cy] = [side * F18.intake[0][1], (F18.intake[0][3] + F18.intake[0][4]) / 2];
-    return [cx + (x - cx) * 0.84, cy + (y - cy) * 0.84, z + 0.05];
+  loft(solids, rows, (r, c) => {
+    const z = BODY[r][0], u = (c + 0.5) / SIDES; // 0 top right, 0.5 underneath
+    const panel = [Math.floor(z / 0.9), Math.floor(u * 10)];
+    if (z < F18.radomeEnd - 0.01) return PAINT.radome;
+    // The dark anti-glare strip on the nose, ahead of the windscreen.
+    if (z < -1.96 && z > -3.3 && (u < 0.05 || u > 0.95)) return PAINT.walk;
+    const up = Math.cos(u * Math.PI * 2);
+    return tone(up > 0.62 ? PAINT.top : up < -0.62 ? PAINT.belly : PAINT.side, ...panel);
   });
-  const middle = mouth.map(([, , z]) => [side * F18.intake[0][1], (F18.intake[0][3] + F18.intake[0][4]) / 2, z + 0.5]);
-  solids.add(skin([mouth, middle]), PAINT.inside);
 }
 
-// The engine pipe at the back, up to where the nozzle flaps begin, and the dark inside of it.
-function engine(solids, side) {
-  const at = [side * F18.engineX, F18.engineY];
-  pipe(solids, F18.can, at, PAINT.side);
-  solids.add(new THREE.CircleGeometry(0.46, 20), PAINT.inside, [at[0], at[1], F18.nozzle.front + 0.2]);
+// Panel joints: rings round the fuselage and a few lines along it.
+function seams(solids) {
+  const ringSeam = (z, from, to) => seam(solids, (t) => bodyPoint(z, from + (to - from) * t, 0.003), [0, 0, 0.012], PAINT.line, 24);
+  ringSeam(F18.radomeEnd, 0, Math.PI * 2);
+  ringSeam(-2.45, 0.9, Math.PI * 2 - 0.9);
+  for (const z of [-0.9, 0.8]) ringSeam(z, 1.9, Math.PI * 2 - 1.9);
+  for (const z of [3.6, 6.4]) ringSeam(z, 2.5, Math.PI * 2 - 2.5);
+  for (const a of [1.55, 2.45]) {
+    for (const s of [-1, 1]) {
+      seam(solids, (t) => bodyPoint(-3.7 + 5.6 * t, s * a, 0.003), [0, 0.009, 0], PAINT.line, 30);
+    }
+  }
 }
 
-// The tail hook: an arm under the rear that reaches back and down, with a dark tip.
+// The tail hook: an arm under the rear that reaches back, with a dark tip and the fairing it sits in.
 function hook(solids) {
   const h = F18.hook;
-  rod(solids, [0, h.y0, h.z0], [0, h.y1, h.z1 - 0.18], 0.045, PAINT.dark);
-  solids.add(block(0.06, 0.07, 0.3), PAINT.dark, [0, h.y1 - 0.01, h.z1 - 0.06], [0.12, 0, 0]);
-  solids.add(block(0.5, 0.1, 0.9), PAINT.dark, [0, h.y0 + 0.06, h.z0 + 0.2]); // the fairing it folds into
+  rod(solids, [0, h.y0, h.z0 + 0.2], [0, h.y1, h.z1 - 0.18], 0.045, PAINT.metal);
+  solids.add(block(0.07, 0.08, 0.28), PAINT.dark, [0, h.y1 - 0.015, h.z1 - 0.08], [0.1, 0, 0]);
+  const fairing = new THREE.CapsuleGeometry(0.13, 1.1, 3, 10);
+  solids.add(fairing, PAINT.belly, [0, h.y0 + 0.05, h.z0 + 0.1], [Math.PI / 2 + 0.03, 0, 0]);
 }

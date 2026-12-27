@@ -22,18 +22,7 @@ export function buildF18Bulkhead(inside, outside, railDrop) {
     inside.add(rounded(0.03, top - FLOOR, 0.02), HORNET.face, [s * 0.215, (top + FLOOR) / 2, face]); // ribs
   }
 
-  // The deck, and strips from the fuselage skin up to the foot of the glass.
+  // The deck. The walls from the fuselage skin up to the foot of the glass are windscreen-deck.js.
   const ends = [z, ...CANOPY.bubble.map((r) => r[0]).filter((v) => v > z)];
-  const sillAt = (at) => {
-    const i = Math.max(1, CANOPY.bubble.findIndex((r) => r[0] >= at));
-    const [a, b] = [CANOPY.bubble[i - 1], CANOPY.bubble[i]], f = (at - a[0]) / (b[0] - a[0]);
-    return [1, 2].map((k) => a[k] + (b[k] - a[k]) * f); // [half width, sill height]
-  };
   outside.add(skin(ends.map((at) => [-edge, 0, edge].map((x) => [x, edgeHeight(at, edge), at]))), HORNET.panel);
-  for (const s of [-1, 1]) {
-    outside.add(skin(ends.map((at) => {
-      const [half, sill] = sillAt(at);
-      return [[s * edge, edgeHeight(at, edge), at], [s * Math.min(edge, half * 0.98), sill, at]];
-    })), HORNET.panel);
-  }
 }

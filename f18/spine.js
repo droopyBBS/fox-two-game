@@ -3,6 +3,7 @@
 // dropping away between the tail fins. Shape: F18.spine, a list of [z, half width, top height].
 import { F18 } from './exterior-numbers.js';
 import { PAINT, skin } from './shapes.js';
+import { loft, tone, seam, rowAt, BODY } from './loft.js';
 
 // Height of the top line of the fuselage proper at z, from its stations.
 function bodyTop(z) {
@@ -21,10 +22,16 @@ function spineAt(z, k) {
     + (-p(i - 1) + 3 * p(i) - 3 * p(i + 1) + p(i + 2)) * t3);
 }
 
-// The top line of the jet's back at z (the spine where there is one, else the fuselage). The speed brake rides on it.
-export function deckAt(z) {
-  const rows = F18.spine.stations;
-  return z < rows[0][0] || z > rows[rows.length - 1][0] ? bodyTop(z) : Math.max(bodyTop(z), spineAt(z, 2));
+// The height of the jet's back at (x, z): the spine's hump, or the fuselage beside it.
+export function surfaceAt(x, z) {
+  const [, half, top, bottom, n] = rowAt(BODY, z), mid = (top + bottom) / 2;
+  let y = mid + (top - mid) * Math.max(0, 1 - Math.abs(x / half) ** n) ** (1 / n);
+  const rows = F18.spine.stations, { corner } = F18.spine;
+  if (z >= rows[0][0] && z <= rows[rows.length - 1][0]) {
+    const c = (Math.abs(x) / spineAt(z, 1)) ** (1 / corner), base = bodyTop(z) - 0.1;
+    if (c < 1) y = Math.max(y, base + Math.sqrt(1 - c * c) ** corner * (spineAt(z, 2) - base));
+  }
+  return y;
 }
 
 export function buildSpine(solids) {
@@ -40,7 +47,14 @@ export function buildSpine(solids) {
       return [Math.sign(c) * Math.abs(c) ** corner * half, base + n ** corner * (top - base), z];
     }));
   }
-  solids.add(skin(rows), PAINT.top);
+  loft(solids, rows, (r, c) => tone(PAINT.top, Math.floor(rows[r][0][2] / 0.9) + 3, Math.floor(c / 5)));
+  for (const z of [2.6, 3.5, 5.1, 6.6]) {
+    const half = spineAt(z, 1), top = spineAt(z, 2), base = bodyTop(z) - 0.1;
+    seam(solids, (t) => {
+      const c = -Math.cos(Math.PI * t), n = Math.sin(Math.PI * t);
+      return [Math.sign(c) * Math.abs(c) ** corner * (half + 0.004), base + n ** corner * (top - base + 0.004), z];
+    }, [0, 0, 0.012], PAINT.line, sides);
+  }
   // The front end is closed, or you see into the hump from the cockpit.
   solids.add(skin([rows[0], rows[0].map(([x]) => [x, bodyTop(start) - 0.1, start])]), PAINT.top);
 }

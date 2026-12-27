@@ -4,8 +4,9 @@
 // The F-16 aerodynamic tables (sim/f16data.js) are the only ones we have, so the F-18 uses them
 // too, with its own mass, wing size, inertia, engines and flight computer limits. ALL F-18 NUMBERS
 // ARE ESTIMATES (from public figures for an F/A-18C with missiles and about half fuel): tune here.
-// The wheels, centre of gravity and ground hit points (config/landing-gear.js) are shared.
+// Wheels, centre of gravity and ground hit points: config/landing-gear.js, unless a jet has `ground`.
 import { F18_LAYOUT } from './f18-layout.js';
+import { F18_GROUND, F18_MUZZLE, F18_POD } from './f18-body.js';
 import { A10_LAYOUT } from './a10-layout.js';
 import { SU27_FLIGHT } from './su27-flight.js';
 
@@ -17,7 +18,7 @@ export const AIRFRAMES = {
     // The targeting pod on the left cheek (put over config/tgp.js): its eye, and what the jet hides from
     // it, worst to the right across the belly. ESTIMATES.
     tgp: {
-      eye: [-1.12, -1.8, 3.7],
+      eye: [F18_POD.x, -1.8, F18_POD.nose],
       mask: [[-180, -25], [-135, -15], [-90, 4], [-45, 8], [0, 6], [45, -2], [90, -10], [135, -20], [180, -25]],
     },
     f16: {
@@ -37,18 +38,29 @@ export const AIRFRAMES = {
       speedBrake: { drag: 0.06, seconds: 2 },
       gear: { drag: 0.04, seconds: 4 },
       fcs: { maxG: 7.2, maxAlpha: 30, maxRollRate: 230 },
+      legStiffness: 2.3,         // carrier legs: on the F-16's springs they broke in a normal deck landing
+    },
+    ground: F18_GROUND, // wheels, centre of gravity, hit points (config/f18-body.js)
+    // The same M61A2 cannon as the F-16's (config/gun.js), on top of the nose.
+    gun: {
+      muzzle: F18_MUZZLE,
+      // at: right, up, back from the pilot's eye (y includes COCKPIT.railDrop). The port is
+      // hidden under the glareshield from the seat, so the wide faint glow (lift) is what you see over it.
+      flash: { at: [0.02, -0.86, -4.3], length: 0.8, width: 0.09, lean: 0, glow: 0.24, glowStrength: 0.7, spill: 0.42, spillStrength: 0.22, lift: 0.14, front: true },
     },
     // Little balls along the F-18 for hitting other jets: [forward, right, down, radius] from the
     // centre of gravity. 17 m long, 11.4 m across the wings, two fins canted out.
     hitbox: {
       balls: [
-        [9.0, 0, 0.1, 0.5], [7.5, 0, 0.1, 0.8], [5.5, 0, 0, 1.1], [3.5, 0, 0, 1.4], [1.5, 0, 0, 1.6],
-        [-0.5, 0, 0, 1.6], [-2.5, 0, 0.1, 1.5], [-4.5, 0, 0.2, 1.3], [-6.5, 0, 0.2, 1.2], [-7.8, 0, 0.2, 1.1],
-        [-0.5, 2.0, 0.3, 0.6], [-1.0, 3.2, 0.3, 0.6], [-1.5, 4.4, 0.3, 0.6], [-2.0, 5.6, 0.3, 0.6],
-        [-0.5, -2.0, 0.3, 0.6], [-1.0, -3.2, 0.3, 0.6], [-1.5, -4.4, 0.3, 0.6], [-2.0, -5.6, 0.3, 0.6],
-        [-6.8, 2.0, 0.3, 0.5], [-7.0, 3.2, 0.3, 0.5], [-6.8, -2.0, 0.3, 0.5], [-7.0, -3.2, 0.3, 0.5],
-        [-5.8, 1.1, -1.5, 0.5], [-6.1, 1.5, -3.0, 0.5], [-6.4, 1.9, -4.3, 0.5],
-        [-5.8, -1.1, -1.5, 0.5], [-6.1, -1.5, -3.0, 0.5], [-6.4, -1.9, -4.3, 0.5],
+        [10.1, 0, 0.3, 0.25], [9.0, 0, 0.2, 0.45], [7.6, 0, 0.1, 0.65], [6.0, 0, 0, 0.85], [4.4, 0, -0.1, 1.0],
+        [2.7, 0, 0, 1.0], [1.0, 0, 0, 0.95], [-0.8, 0, 0, 0.95], [-2.6, 0, 0, 0.9], [-4.3, 0, 0.1, 0.8],
+        [1.6, 0.95, 0.35, 0.55], [-0.4, 0.9, 0.3, 0.6], [-2.6, 0.65, 0.3, 0.65], [-5.6, 0.51, 0.1, 0.5],
+        [1.6, -0.95, 0.35, 0.55], [-0.4, -0.9, 0.3, 0.6], [-2.6, -0.65, 0.3, 0.65], [-5.6, -0.51, 0.1, 0.5],
+        [-0.4, 2.0, 0.1, 0.7], [-0.7, 3.2, 0.1, 0.65], [-1.0, 4.4, 0.1, 0.6], [-1.3, 5.45, 0.1, 0.5],
+        [-0.4, -2.0, 0.1, 0.7], [-0.7, -3.2, 0.1, 0.65], [-1.0, -4.4, 0.1, 0.6], [-1.3, -5.45, 0.1, 0.5],
+        [-4.8, 1.6, 0.2, 0.55], [-5.7, 2.7, 0.25, 0.45], [-4.8, -1.6, 0.2, 0.55], [-5.7, -2.7, 0.25, 0.45],
+        [-2.6, 1.1, -0.65, 0.5], [-3.2, 1.4, -1.55, 0.5], [-3.8, 1.7, -2.45, 0.45],
+        [-2.6, -1.1, -0.65, 0.5], [-3.2, -1.4, -1.55, 0.5], [-3.8, -1.7, -2.45, 0.45],
       ],
     },
   },

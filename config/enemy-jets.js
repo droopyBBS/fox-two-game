@@ -12,7 +12,7 @@ export const ENEMY_JETS = {
     radar: BVR.radar,            // its radar, and what your warning scope calls it
     shot: SHOT.skills,           // when it fires a radar missile
     radarMissile: 'aim120', heat: 'aim9',
-    gun: null,                   // the cannon of config/gun.js
+    gun: structuredClone(GUN),   // the F-16's M61 (config/gun.js as it starts), whatever you fly
     hits: 1,                     // one of its rounds does this many of DAMAGE.round
     balls: HITBOX.balls,         // its shape, for hits
   },

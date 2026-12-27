@@ -4,7 +4,7 @@ export const LOADOUT = {
   distance: 5,     // metres from your eye to the tip of the nose
   eyeHeight: 1.7,  // metres your eye is above the floor: a standing pilot
   turn: 35,        // degrees you look to the left of the jet, so the menu panel does not hide it
-  back: { su27: 6 }, // metres a long jet stands further out of the hangar, so its tail stays inside
+  back: { su27: 6, f18: 1.2 }, // metres a long jet stands further out of the hangar, so its tail stays inside
 };
 
 // What a jet can carry, and where. Each station is a place on a wing: `kinds` is what it may hold,

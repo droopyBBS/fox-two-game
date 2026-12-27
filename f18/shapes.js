@@ -1,5 +1,5 @@
 // Shapes shared by the parts of the Hornet's outside: paint, a fuselage ring that can be open at the
-// top, and a rod between two points.
+// top, smoothing, and a rod between two points.
 import * as THREE from 'three';
 import { skin, smooth } from '../cockpit/exterior-shapes.js';
 import { F18 } from './exterior-numbers.js';
@@ -28,15 +28,6 @@ export function smoothRows(list, steps = 4) {
   });
 }
 
-// A skin from rows of [x, y] rings at depths z. Colours the columns in bands: [[from, to, colour], ...].
-export function bands(solids, rows, list) {
-  const n = rows[0].length;
-  for (const [from, to, colour] of list) {
-    const a = Math.round(from * (n - 1)), b = Math.round(to * (n - 1));
-    solids.add(skin(rows.map((r) => r.slice(a, b + 1))), colour);
-  }
-}
-
 // A round rod from one point to another.
 export function rod(solids, a, b, radius, colour, sides = 8) {
   const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
@@ -44,13 +35,4 @@ export function rod(solids, a, b, radius, colour, sides = 8) {
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
   const e = new THREE.Euler().setFromQuaternion(q);
   solids.add(new THREE.CylinderGeometry(radius, radius, from.distanceTo(to), sides), colour, mid.toArray(), [e.x, e.y, e.z]);
-}
-
-// A rounded tube along z: rows of [z, radius]; centre [x, y]. For engine pipes.
-export function pipe(solids, rows, [cx, cy], colour, sides = 20) {
-  const r = smooth(rows);
-  solids.add(skin(r.map(([z, rad]) => Array.from({ length: sides + 1 }, (_, i) => {
-    const a = (i / sides) * Math.PI * 2;
-    return [cx + Math.sin(a) * rad, cy + Math.cos(a) * rad, z];
-  }))), colour);
 }

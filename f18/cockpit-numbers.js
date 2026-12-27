@@ -34,7 +34,9 @@ export const CANOPY = {
 export const COAMING = {
   half: 0.4,              // half width
   flatFrom: -0.652, flatTo: -0.95, height: -0.28,
-  slopeTo: -1.9, slopeDrop: 0.17,
+  // The slope stays under the windscreen glass and runs down into the deck at its foot
+  // (windscreen-deck.js). Longer or higher and the glass cuts through it.
+  slopeTo: -1.6, slopeDrop: 0.22,
 };
 
 // Side walls and console: kept inside the opening, which is about 0.9 m wide.
