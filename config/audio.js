@@ -7,7 +7,7 @@ export const AUDIO = {
   // How loud all of it is: volume.engine; the afterburner: volume.afterburner.
   engine: {
     // Shut: highs above cutoff are lost. Open: much brighter and louder.
-    canopy: { cutoff: 2600, level: 0.75, openCutoff: 9000, openLevel: 1.2 },
+    canopy: { cutoff: 2600, level: 0.5, openCutoff: 9000, openLevel: 1.2 },
     lowPitch: 0.3,  // how low the pitch starts while the engine winds up, as a share of the pitch at idle
     unlit: 0.4,     // how loud a turning but unlit engine is
     // The turbine: tones at [times the pitch, share]. reheat: how much higher in full afterburner.

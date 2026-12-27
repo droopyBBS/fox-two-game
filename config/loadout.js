@@ -29,11 +29,16 @@ export const STATIONS = {
     ...pair('mid', ['aim120', 'aim9', 'gbu12'], 'wing', 4.2, -1.35, 5.2, true), // stations 2 and 8
     ...pair('in', ['aim120', 'gbu12'], 'wing', 2.9, -1.4, 4.9, true),           // stations 3 and 7
   ],
-  // The A-10 has no radar, so only AIM-9s, on its outermost pylons (the real one has no wingtip rails),
-  // and GBU-12s on stations 3 and 9, empty unless picked. The targeting pod is on station 10 (a10/pod.js).
+  // The A-10 has no radar, so only AIM-9s, on stations 1 and 11 (the real one has no wingtip rails), and
+  // GBU-12s on 2, 3, 4, 5, 7, 8 and 9, empty unless picked. The targeting pod is on station 10 (a10/pod.js);
+  // station 6 takes no GBU-12. midL/R are stations 1/11, inL/R 3/9, stn2L station 2, stn4L/R 4/8, stn5L/R 5/7.
   a10: [
     ...pair('mid', ['aim9'], 'wing', 6.9, -1.82, 4.6),
-    ...pair('in', ['gbu12'], 'wing', 4.55, -2.07, 4.6),
+    ...pair('in', ['gbu12'], 'wing', 3.5, -2.17, 4.6),
+    station('stn2L', -1, ['gbu12'], 'wing', [-5.6, -1.97, 4.6]),
+    ...pair('stn4', ['gbu12'], 'wing', 2.05, -2.21, 4.6),
+    // body: under the fuselage, so it stays on when a wing comes off.
+    ...pair('stn5', ['gbu12'], 'wing', 0.5, -2.2, 4.6).map((s) => ({ ...s, body: true })),
   ],
   // The Su-27S's ten stations: R-73 on the wingtip rails and outer pylons, R-27 on the inner pylons,
   // under the engine nacelles and two in tandem between them (cenL is the front one; side 0).

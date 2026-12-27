@@ -22,7 +22,8 @@ export function buildSu27Tub(solids) {
     solids.add(bevel(w, h, 0.07, 0.006), 0x9aacae, [x, y, -1.21]);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) solids.add(cylinder(0.006, 0.006, 0.006, 8), METAL, [x + sx * (w / 2 - 0.012), y + sy * (h / 2 - 0.012), -1.172], [Math.PI / 2, 0, 0]);
   }
-  for (const [w, z] of [[0.9, -0.805], [0.85, -0.93], [0.79, -1.06], [0.74, -1.17]]) solids.add(block(w, 0.012, 0.14), DARK, [0, DECK, z]);
+  // The strips overlap: every other one sits 1 mm lower, or their shared faces flicker.
+  [[0.9, -0.805], [0.85, -0.93], [0.79, -1.06], [0.74, -1.17]].forEach(([w, z], i) => solids.add(block(w, 0.012, 0.14), DARK, [0, DECK - (i % 2) * 0.001, z]));
 
   // The stick's green floor casting, bolted down, and the push rods under the panel.
   solids.add(rounded(0.12, 0.05, 0.19, 0.015), GREEN, [0, -1.1, -0.37]);
@@ -42,7 +43,7 @@ export function buildSu27Tub(solids) {
 // behind the rear wall with the canopy's hinge gear.
 function aft(solids) {
   for (const s of [-1, 1]) {
-    solids.add(block(0.018, DECK + 0.02 - FLOOR, 0.5), WALL, [s * 0.469, (DECK + 0.02 + FLOOR) / 2, 0.57]);
+    solids.add(block(0.018, DECK + 0.02 - FLOOR, 0.5), WALL, [s * 0.4705, (DECK + 0.02 + FLOOR) / 2, 0.57]);
     solids.add(block(0.2, 0.3, 0.5), 0x66898d, [s * 0.36, -0.95, 0.55]);
     for (const z of [0.43, 0.6]) {
       solids.add(bevel(0.14, 0.05, 0.13, 0.006), DARK, [s * 0.365, -0.775, z]);
@@ -59,7 +60,7 @@ function footwell(solids, s) {
   const x = s * 0.165;
   solids.add(rounded(0.14, 0.014, 0.66, 0.005), TRAY, [x, -1.11, -0.6]);
   for (const dx of [-0.045, -0.015, 0.015, 0.045]) solids.add(bevel(0.011, 0.008, 0.5, 0.002), RIB, [x + dx, -1.1, -0.55]);
-  for (const dx of [-0.068, 0.068]) solids.add(block(0.01, 0.028, 0.66), METAL, [x + dx, -1.098, -0.6]);
+  for (const dx of [-0.068, 0.068]) solids.add(block(0.01, 0.028, 0.662), METAL, [x + dx, -1.098, -0.6]);
   for (let z = -0.9; z < -0.28; z += 0.12) for (const dx of [-0.068, 0.068]) solids.add(cylinder(0.0045, 0.0045, 0.005, 8), DARK, [x + dx, -1.082, z]);
 
   // The pedal: a studded plate with a toe lip and a heel bar, hung on its crank.

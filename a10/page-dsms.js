@@ -7,7 +7,8 @@ import { TGP } from '../config/tgp.js';
 import { words } from './labels.js';
 
 const GREEN = '#3dff6e', BLACK = '#020905';
-const PYLON = { midL: 1, inL: 3, inR: 9, midR: 11 }; // the sim's station names, as the A-10 numbers them
+// The sim's station names, as the A-10 numbers them.
+const PYLON = { midL: 1, stn2L: 2, inL: 3, stn4L: 4, stn5L: 5, stn5R: 7, stn4R: 8, inR: 9, midR: 11 };
 const POD = 10;                                      // the targeting pod's station
 const NAMES = { aim9: 'AIM-9', gbu12: GBU12.name };
 const W = 74, H = 38;

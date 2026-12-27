@@ -80,7 +80,7 @@ export function createSu27GearLever() {
   const lever = new THREE.Group();
   lever.position.set(...pivot);
   const stem = createSolids();
-  stem.add(block(0.012, 0.014, 0.05), BLACK, [0, 0, 0.026]);
+  stem.add(block(0.01, 0.014, 0.05), BLACK, [0, 0, 0.026]);
   lever.add(stem.mesh());
   const wheel = createSolids();
   wheel.add(cylinder(0.022, 0.022, 0.012, 22), 0xe4e4dc, [0, 0, 0.055], [0, 0, Math.PI / 2]);

@@ -54,7 +54,7 @@ export function createJetStores(id) {
   // filled: [true] or, with a twin adapter, [true, false]. gone: { '-1': true } for a wing that came off.
   function update(store, slots, gone = {}) {
     for (const s of stations) {
-      const have = gone[s.side] ? null : store(s.id);
+      const have = gone[s.side] && !s.body ? null : store(s.id);
       const filled = have ? slots(s.id) : [];
       const twin = filled.length > 1;
       if (s.adapter) s.adapter.visible = twin;

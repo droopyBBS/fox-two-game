@@ -163,10 +163,8 @@ export function createEnemyJets({ base = WHOLE, counter = NO_FLARES, random = Ma
       you.set(me, lever, flares, clock.seconds);
       stamp = clock.seconds;
       if (!gone && !scramble.awake() && Math.hypot(me.north - ENEMY_BASE.north, me.east - ENEMY_BASE.east) < ENEMY_BASE.wakeRange) {
-        if (!asleep) {
-          scramble.wake();
-          out.note = 'ENEMY BASE: JETS SCRAMBLING';
-        } else if (!saidAsleep) {
+        if (!asleep) scramble.wake(); // without a word: the user wants no HUD message about it
+        else if (!saidAsleep) {
           saidAsleep = true;
           out.note = SCRAMBLE.asleepNote;
         }

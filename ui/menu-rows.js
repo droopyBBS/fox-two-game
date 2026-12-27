@@ -29,12 +29,14 @@ function drawStores(g, width, item, row, top, { selected, half }) {
     const fits = loadout.stations().find((x) => x.id === station)?.twin;
     const twin = item.adapters && loadout.twin(station);
     const picked = row === selected && k === half;
-    g.fillStyle = picked ? '#2f7d46' : item.adapters ? (twin ? '#5a4a2d' : fits ? '#232c38' : '#161b22') : store ? '#2d4a63' : '#232c38';
+    const fixed = item.fixed?.[station];
+    g.fillStyle = picked ? '#2f7d46' : fixed ? '#161b22' : item.adapters ? (twin ? '#5a4a2d' : fits ? '#232c38' : '#161b22') : store ? '#2d4a63' : '#232c38';
     g.fillRect(20 + k * wide + (k ? 3 : 0), top + 5, wide - 3, MENU.rowHeight - 10);
     g.fillStyle = '#fff';
     const here = loadout.stations().some((x) => x.id === station); // the A-10 has no wingtip or inner stations
-    const text = item.adapters ? (fits ? (twin ? 'twin x2' : 'single') : 'F-18 only') : here ? STORE_NAMES[store] ?? 'empty' : 'none';
-    g.fillText(`${STATION_NAMES[item.id]} ${(STATION_SIDES[item.id] ?? ['L', 'R'])[k]}: ${text}`, 20 + (k + 0.5) * wide, top + MENU.rowHeight / 2);
+    const text = item.adapters ? (fits ? (twin ? 'twin x2' : 'single') : 'F-18 only') : fixed ?? (here ? STORE_NAMES[store] ?? 'empty' : 'none');
+    const label = item.names?.[k] ?? `${STATION_NAMES[item.id]} ${(STATION_SIDES[item.id] ?? ['L', 'R'])[k]}`;
+    g.fillText(`${label}: ${text}`, 20 + (k + 0.5) * wide, top + MENU.rowHeight / 2);
   });
   g.font = '36px sans-serif';
 }

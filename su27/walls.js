@@ -120,7 +120,8 @@ function solidLeft(solids) {
 // Under each sill: the longeron ledge with its bolts, a wrapped cable bundle, a ribbed air hose
 // and the clips that hold them.
 function plumbing(solids, s) {
-  solids.add(block(0.012, 0.02, BACK - FRONT), 0x7d999e, [s * 0.464, HIGH - 0.006, (FRONT + BACK) / 2]);
+  // The ledge stands just proud of the painted wall (FACE): level with it, the two flicker.
+  solids.add(block(0.012, 0.02, BACK - FRONT), 0x7d999e, [s * 0.4628, HIGH - 0.006, (FRONT + BACK) / 2]);
   const run = (x, y, wobble) => Array.from({ length: 9 }, (_, i) => [s * (x + (random() - 0.5) * wobble), y + (random() - 0.5) * wobble, -0.78 + i * 0.145]);
   hose(solids, run(0.453, -0.497, 0.008), 0.0065, 0x3d5a3c, 0, 48);
   hose(solids, run(0.458, -0.508, 0.006), 0.0035, 0x1b1d1e, 0, 48);

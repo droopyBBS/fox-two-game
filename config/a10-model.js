@@ -54,8 +54,10 @@ export const A10 = {
   },
   // Main wheel pods under the wing: centre x and y, z of nose and tail, radius.
   pod: { x: 2.65, y: -1.86, front: 2.45, back: 5.7, radius: 0.3 },
-  // Pylons under each wing: x from the middle (the AIM-9 stations are in config/loadout.js).
-  pylons: [1.15, 2.05, 3.5, 4.55, 5.6, 6.9],
+  // Pylons: x from the middle, the same places as the stations in config/loadout.js. Under each wing
+  // stations 4, 3, 2 and 1 (mirrored on the right); under the fuselage 5, 6 and 7, hanging from y = belly.
+  pylons: [2.05, 3.5, 5.6, 6.9],
+  bellyPylons: { x: [-0.5, 0, 0.5], y: -1.7 },
 
   // Engines high on the rear fuselage: centre x and y, and radius by z.
   engine: {

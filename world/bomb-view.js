@@ -5,7 +5,7 @@ import { GBU12 as B } from '../config/gbu12.js';
 import { buildBomb } from './bomb-model.js';
 import { createBillboards } from './billboards.js';
 
-const BODIES = 2, RINGS = 2, MARKS = 8;
+const BODIES = 8, RINGS = 8, MARKS = 8; // 8: an F-18 with twin adapters can have that many falling
 const E = B.explosion;
 const random = () => Math.random() * 2 - 1;
 

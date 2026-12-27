@@ -7,14 +7,14 @@ import { loadout } from '../sim/loadout.js';
 import { airframe } from '../sim/airframe.js';
 import { DAYLIGHT } from '../config/daylight.js';
 import { hourAt, drawSlider } from './menu-slider.js';
-import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOADOUT_ITEMS, SU27_LOADOUT_ITEMS, STARTUP_ITEMS, FIGHT_ITEMS, RESULT_ITEMS, panelHeight, pointAt } from './menu-layout.js';
+import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOADOUT_ITEMS, A10_LOADOUT_ITEMS, SU27_LOADOUT_ITEMS, STARTUP_ITEMS, FIGHT_ITEMS, RESULT_ITEMS, panelHeight, pointAt } from './menu-layout.js';
 import { skill } from '../sim/bandit-pilot.js';
 import { enemyKind } from '../sim/enemy-kind.js';
 import { drawSplit } from './menu-rows.js';
 
 // Pages that open from a row, and the title of each list.
 const PAGES = { play: PLAY_ITEMS, options: OPTIONS_ITEMS, beginner: BEGINNER_ITEMS, loadout: LOADOUT_ITEMS, startups: STARTUP_ITEMS, fighting: FIGHT_ITEMS };
-const TITLES = new Map([[MAIN_ITEMS, 'FOX-TWO VR'], [PLAY_ITEMS, 'PLAY'], [OPTIONS_ITEMS, 'OPTIONS'], [BEGINNER_ITEMS, 'BEGINNER'], [LOADOUT_ITEMS, 'LOADOUT'], [SU27_LOADOUT_ITEMS, 'LOADOUT'], [STARTUP_ITEMS, 'STARTUPS'], [FIGHT_ITEMS, 'FIGHTING']]);
+const TITLES = new Map([[MAIN_ITEMS, 'FOX-TWO VR'], [PLAY_ITEMS, 'PLAY'], [OPTIONS_ITEMS, 'OPTIONS'], [BEGINNER_ITEMS, 'BEGINNER'], [LOADOUT_ITEMS, 'LOADOUT'], [SU27_LOADOUT_ITEMS, 'LOADOUT'], [A10_LOADOUT_ITEMS, 'LOADOUT'], [STARTUP_ITEMS, 'STARTUPS'], [FIGHT_ITEMS, 'FIGHTING']]);
 const LOST_ITEMS = RESULT_ITEMS.filter((item) => item.id !== 'resume');
 const POP_MS = 250; // the menu grows to full size in this long when it opens
 
@@ -57,8 +57,9 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   let sliding = null; // which hand is dragging the time slider
   const pulled = { left: true, right: true };
 
-  const loadoutRows = () => (airframe() === 'su27' ? SU27_LOADOUT_ITEMS : LOADOUT_ITEMS);
-  const onLoadoutPage = () => items === LOADOUT_ITEMS || items === SU27_LOADOUT_ITEMS;
+  const OWN_ROWS = { a10: A10_LOADOUT_ITEMS, su27: SU27_LOADOUT_ITEMS }; // the others share a page
+  const loadoutRows = () => OWN_ROWS[airframe()] ?? LOADOUT_ITEMS;
+  const onLoadoutPage = () => items === LOADOUT_ITEMS || Object.values(OWN_ROWS).includes(items);
 
   function draw() {
     if (onLoadoutPage() && items !== loadoutRows()) { items = loadoutRows(); fit(); } // the jet was just changed

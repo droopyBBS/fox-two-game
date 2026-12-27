@@ -100,6 +100,19 @@ export const LOADOUT_ITEMS = [
   { id: 'back', label: 'Back' },
 ];
 
+// The A-10's page: its stations by number, as the real jet counts them. `names` label the two halves
+// and `fixed` says what a half holds that cannot be changed (no such station, so a press does nothing).
+const a10Row = (id, stations, names, fixed) => ({ id, stations, split: stations, names, fixed });
+export const A10_LOADOUT_ITEMS = [
+  { id: 'airframe', label: 'Jet' },
+  a10Row('s1', ['midL', 'midR'], ['Stn 1', 'Stn 11']),
+  a10Row('s2', ['stn2L', 'stn2R'], ['Stn 2', 'Stn 10'], { stn2R: 'TGP pod' }),
+  a10Row('s3', ['inL', 'inR'], ['Stn 3', 'Stn 9']),
+  a10Row('s4', ['stn4L', 'stn4R'], ['Stn 4', 'Stn 8']),
+  a10Row('s5', ['stn5L', 'stn5R'], ['Stn 5', 'Stn 7']),
+  { id: 'back', label: 'Back' },
+];
+
 // The Su-27's page: its own five rows of stations and no adapters.
 export const SU27_LOADOUT_ITEMS = [
   { id: 'airframe', label: 'Jet' },

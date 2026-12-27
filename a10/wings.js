@@ -64,12 +64,10 @@ function pod(solids, side) {
   solids.add(lathe(rows, side * x, y), P.side);
 }
 
-function pylons(solids, side) {
-  for (const x of A10.pylons) {
-    const top = heightAt(x) - 0.12; // just inside the wing's lower surface
-    solids.add(block(0.09, 0.24, 0.9), P.belly, [side * x, top - 0.12, 4.55]);
-    solids.add(block(0.1, 0.07, 1.6), P.line, [side * x, top - 0.25, 4.5]);
-  }
+// top: where it starts, just inside the skin above it.
+function pylon(solids, x, top) {
+  solids.add(block(0.09, 0.24, 0.9), P.belly, [x, top - 0.12, 4.55]);
+  solids.add(block(0.1, 0.07, 1.6), P.line, [x, top - 0.25, 4.5]);
 }
 
 // solids: the jet's; wings: { left, right } to build each wing on its own; movers: collects the
@@ -87,8 +85,9 @@ export function buildA10Wings(solids, wings, movers) {
       [p, outer.point(i ? 0.9 : 0.82, 0.3, 1, 0.004)])), P.roundel);
     tip(into, side);
     pod(into, side);
-    pylons(into, side);
+    for (const x of A10.pylons) pylon(into, side * x, heightAt(x) - 0.12);
   }
+  for (const x of A10.bellyPylons.x) pylon(solids, x, A10.bellyPylons.y); // on the body, not a wing
   // The long pitot boom on the right tip.
   const [x, y, lead] = w.outer[1];
   solids.add(cylinder(0.012, 0.02, 1.0, 6), P.metal, [x - 0.1, y, lead - 0.45], [Math.PI / 2, 0, 0]);
