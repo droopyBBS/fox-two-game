@@ -55,7 +55,6 @@ export const F18 = {
     [3.4, 0.45, 1.43, -0.91, -0.52], [3.7, 0.45, 1.16, -0.93, -0.52], [4.8, 0.5, 1.14, -0.93, -0.52],
     [6.0, 0.55, 1.14, -0.94, -0.63], [7.3, 0.55, 1.12, -0.95, -0.78], [8.0, 0.55, 0.92, -0.92, -0.85],
   ],
-  fence: { x: 0.93, z0: 1.15, z1: 2.55, height: 0.27, cant: 8 }, // the vertical plate on each extension
 
   // Engines: centre x and height (the nozzles sit side by side).
   engineX: 0.51, engineY: -0.96,
