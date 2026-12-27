@@ -7,6 +7,7 @@ import * as sim from '../sim/flight.js';
 import { turn } from '../sim/hitbox.js';
 import { buildJet } from './traffic.js';
 import { createBillboards } from './billboards.js';
+import { withFar } from './far-jet.js';
 
 const PAINT = [0.85, 0.68, 0.46]; // multiplies the grey paint: a sandy "aggressor" jet
 const PUFFS = 500;
@@ -32,7 +33,7 @@ function f16Look() {
 
 export function createBanditView(world, { model, nozzles } = f16Look()) {
   const jet = new THREE.Group();
-  jet.add(model);
+  jet.add(withFar(model));
   jet.visible = false;
   world.add(jet);
 

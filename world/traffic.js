@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { COCKPIT } from '../config/cockpit.js';
 import { CG } from '../config/landing-gear.js';
 import { TRAFFIC } from '../config/traffic.js';
+import { withFar } from './far-jet.js';
 import { createSolids, block, COLORS } from '../cockpit/parts.js';
 import { buildExterior } from '../cockpit/exterior.js';
 import { addFixedSpeedBrakes } from '../cockpit/speed-brakes.js';
@@ -42,8 +43,9 @@ export function createTraffic() {
   const group = new THREE.Group();
   const model = buildJet();
   const jets = Array.from({ length: TRAFFIC.count }, () => {
-    const body = model.clone();
-    body.position.set(-CG[0], -CG[1], -CG[2]); // so it banks about its centre of gravity
+    const near = model.clone();
+    near.position.set(-CG[0], -CG[1], -CG[2]); // so it banks about its centre of gravity
+    const body = withFar(near);
     const jet = new THREE.Group();
     jet.rotation.order = 'YXZ';
     jet.add(body);

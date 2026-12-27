@@ -38,6 +38,7 @@ export function buildEnemyJet() {
   shapes ??= weld();
   const model = new THREE.Group();
   const gear = createSu27Gear();
+  gear.group.userData.nearOnly = true;
   model.add(new THREE.Mesh(shapes.paint, material), ...shapes.glass.map((m) => m.clone()), gear.group);
   model.position.set(-SU27.cg[0], -SU27.cg[1], -SU27.cg[2]);
   let shown = -1;
