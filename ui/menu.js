@@ -11,6 +11,7 @@ import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOA
 import { skill } from '../sim/bandit-pilot.js';
 import { enemyKind } from '../sim/enemy-kind.js';
 import { drawSplit } from './menu-rows.js';
+import { BUILD } from '../config/build.js';
 
 // Pages that open from a row, and the title of each list.
 const PAGES = { play: PLAY_ITEMS, options: OPTIONS_ITEMS, beginner: BEGINNER_ITEMS, loadout: LOADOUT_ITEMS, startups: STARTUP_ITEMS, fighting: FIGHT_ITEMS };
@@ -76,6 +77,10 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     g.font = 'bold 40px sans-serif';
     const name = items === RESULT_ITEMS || items === LOST_ITEMS ? verdict : TITLES.get(items) ?? 'PAUSED';
     g.fillText(items === ITEMS || items === OPTIONS_ITEMS ? `${name}   volume ${level}%` : name, canvas.width / 2, MENU.titleHeight / 2);
+    g.font = '20px sans-serif';
+    g.fillStyle = '#9fb0c3';
+    g.fillText(`Build ${BUILD}`, canvas.width / 2, MENU.titleHeight - 12);
+    g.fillStyle = '#fff';
     g.font = '36px sans-serif';
     items.forEach((item, i) => {
       const top = MENU.titleHeight + i * MENU.rowHeight;
