@@ -6,10 +6,11 @@ import { createDispenser, fall } from './sim/countermeasures.js';
 import { airframe } from './sim/airframe.js';
 import { turn } from './sim/hitbox.js';
 import { createCountermeasureView } from './world/countermeasure-view.js';
+import { liveLayer } from './world/live-layer.js';
 
 export function createCountermeasureFlight(world) {
   const dispenser = createDispenser();
-  const view = createCountermeasureView(world);
+  const view = createCountermeasureView(liveLayer(world));
   const flying = [];
 
   return {

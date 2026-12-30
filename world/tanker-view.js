@@ -8,7 +8,8 @@ export function createTankerView(world) {
   return {
     // pose: { north, east, altitude, heading, bank } or null to hide it. boom: its angles and extension.
     // director: { vertical, foreAft } or null for dark. signals: { close, breakaway } for the lights.
-    show(pose, boom, director, signals = {}) {
+    // seconds: what the lights blink by; the replay gives its own moment.
+    show(pose, boom, director, signals = {}, seconds = performance.now() / 1000) {
       if (!model) {
         if (!pose) return;
         model = createTanker();
@@ -19,7 +20,6 @@ export function createTankerView(world) {
       model.group.position.set(pose.east, pose.altitude, -pose.north);
       model.group.rotation.set(0, -pose.heading, -pose.bank, 'YXZ');
       model.setBoom(boom.elevation, boom.azimuth, boom.extend);
-      const seconds = performance.now() / 1000;
       const flash = !!signals.breakaway && seconds % (2 * L.breakaway.director) < L.breakaway.director;
       if (signals.breakaway) model.setDirector(0, 0, false, flash);
       else model.setDirector(director?.vertical ?? 0, director?.foreAft ?? 0, !!director);

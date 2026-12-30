@@ -42,6 +42,8 @@ export function createDefenceMotion(world) {
   const foot = new THREE.Vector3(), matrix = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
   const turn = new THREE.Quaternion(), local = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
+  let past = false; // showing the crash replay's past (show)
+
   // Places part `name` for this one: [right, up, forward] from the vehicle's foot, offset being along
   // the heading `from`, then turned to `yaw` (radians from north) and tipped up by `pitch`.
   function put(p, name, up, forward, from, yaw, pitch) {
@@ -51,32 +53,37 @@ export function createDefenceMotion(world) {
     meshes[name].instanceMatrix.needsUpdate = true;
   }
 
-  function place(p) {
+  // s: how it is turned, { yaw, pitch, spin }: the live one unless the replay gives another.
+  function place(p, s = p) {
     const { kind, heading } = p.t;
     if (kind === 'aaa') {
-      put(p, 'aaaTurret', 0, 0, heading, p.yaw, 0);
-      put(p, 'aaaGuns', PIVOTS.gun, 0, heading, p.yaw, p.pitch);
+      put(p, 'aaaTurret', 0, 0, heading, s.yaw, 0);
+      put(p, 'aaaGuns', PIVOTS.gun, 0, heading, s.yaw, s.pitch);
     } else if (kind === 'manpad') {
-      put(p, 'shooter', PIVOTS.shooter, 0, heading, p.yaw, clamp(p.pitch - 0.26, -0.15, 0.6));
+      put(p, 'shooter', PIVOTS.shooter, 0, heading, s.yaw, clamp(s.pitch - 0.26, -0.15, 0.6));
     } else {
-      put(p, 'samTurret', 0, PIVOTS.samTurret, heading, p.yaw, 0);
-      put(p, 'samLaunchers', PIVOTS.launcher, PIVOTS.samTurret, heading, p.yaw, clamp(p.pitch, 0.12, 0.6));
+      put(p, 'samTurret', 0, PIVOTS.samTurret, heading, s.yaw, 0);
+      put(p, 'samLaunchers', PIVOTS.launcher, PIVOTS.samTurret, heading, s.yaw, clamp(s.pitch, 0.12, 0.6));
       // The aerial stands behind the turret's pivot and goes round on its own.
       foot.set(p.t.east + Math.sin(heading) * PIVOTS.samTurret, 0, -(p.t.north + Math.cos(heading) * PIVOTS.samTurret));
-      local.set(Math.sin(p.yaw) * PIVOTS.search.f, PIVOTS.search.up, -Math.cos(p.yaw) * PIVOTS.search.f);
+      local.set(Math.sin(s.yaw) * PIVOTS.search.f, PIVOTS.search.up, -Math.cos(s.yaw) * PIVOTS.search.f);
       foot.add(local).y += p.t.base;
-      turn.setFromEuler(euler.set(0, -p.spin, 0));
+      turn.setFromEuler(euler.set(0, -s.spin, 0));
       meshes.samSearch.setMatrixAt(p.slot, matrix.compose(foot, turn, one));
       meshes.samSearch.instanceMatrix.needsUpdate = true;
     }
   }
 
-  function paintOne(p, burnt) {
-    p.burnt = burnt;
+  function colour(p, burnt) {
     for (const name of PARTS[p.t.kind]) {
       meshes[name].setColorAt(p.slot, burnt ? charred : whole);
       meshes[name].instanceColor.needsUpdate = true;
     }
+  }
+
+  function paintOne(p, burnt) {
+    p.burnt = burnt;
+    colour(p, burnt);
   }
 
   // Turns a towards b the short way, by at most `most`.
@@ -117,6 +124,18 @@ export function createDefenceMotion(world) {
     });
   }
 
+  // For the crash replay, after update() each frame: read(i) gives how unit i was, { yaw, pitch,
+  // spin, down }, or null. The live turning goes on unseen; show(null) puts it back.
+  function show(read) {
+    if (!read && !past) return;
+    past = !!read;
+    poses.forEach((p, i) => {
+      const then = read?.(i);
+      colour(p, then ? then.down : p.burnt);
+      place(p, then ?? p);
+    });
+  }
+
   // The flight restarts: everyone back to rest, whole.
   function reset() {
     for (const p of poses) {
@@ -130,5 +149,5 @@ export function createDefenceMotion(world) {
   }
   reset();
 
-  return { update, reset, poses };
+  return { update, reset, show, poses };
 }

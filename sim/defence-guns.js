@@ -54,7 +54,7 @@ export function createDefenceGun(muzzle, random = Math.random) {
     while (owed >= 1) {
       owed--;
       const way = unit(aim.map((x, k) => x + error[k] + off(A.spread)));
-      rounds.push({ n: muzzle[0], e: muzzle[1], u: muzzle[2], vn: way[0] * A.speed, ve: way[1] * A.speed, vu: way[2] * A.speed, age: 0, tick: 0, tracer: count++ % A.tracerEvery === 0 });
+      rounds.push({ aim: way, n: muzzle[0], e: muzzle[1], u: muzzle[2], vn: way[0] * A.speed, ve: way[1] * A.speed, vu: way[2] * A.speed, age: 0, tick: 0, tracer: count++ % A.tracerEvery === 0 });
     }
   }
 

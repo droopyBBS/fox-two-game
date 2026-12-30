@@ -51,7 +51,8 @@ export function createBanditView(world, { model, nozzles } = f16Look()) {
   }
 
   return {
-    // Every frame. enemy: { state, alive, burner, firing, stage }; mine: { state, stage } or null.
+    // Every frame. enemy: { state, alive, burner, firing, stage, flicker? }; mine: { state, stage } or null.
+    // flicker: the gun flash's, 0 to 1, where it is not to be left to chance (the replay).
     update(dt, enemy, mine) {
       glow.begin();
       [enemy && enemy.alive ? enemy : null, mine].forEach((source, k) => {
@@ -72,7 +73,7 @@ export function createBanditView(world, { model, nozzles } = f16Look()) {
       }
       smoke.end();
       if (enemy?.alive && enemy.burner) for (const n of nozzles) glow.add(...along(enemy.state, n), 1.6, 1, 0.55, 0.2, 0.9);
-      if (enemy?.alive && enemy.firing) glow.add(...along(enemy.state, [NOSE, 0, 0]), 1.5 + Math.random(), 1, 0.8, 0.35, 1);
+      if (enemy?.alive && enemy.firing) glow.add(...along(enemy.state, [NOSE, 0, 0]), 1.5 + (enemy.flicker ?? Math.random()), 1, 0.8, 0.35, 1);
       glow.end();
     },
     // Where to draw the enemy: t of the way from one physics step (previous) to the next (state).

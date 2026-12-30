@@ -25,6 +25,7 @@ import { amraamCues } from './sim/amraam-cues.js';
 import { yourLock } from './sim/bandit-bvr.js';
 import { trackWhileScan } from './sim/radar.js';
 import { weaponLine } from './sim/weapon-line.js';
+import { liveLayer } from './world/live-layer.js';
 
 const ORDER = ['gun', 'aim9', 'aim120', 'gbu12'];
 const order = () => F16.weapons ?? ORDER; // another jet's selector (config/su27-flight.js)
@@ -32,15 +33,17 @@ const order = () => F16.weapons ?? ORDER; // another jet's selector (config/su27
 // plane: the aircraft group, which carries the missiles hanging on the wings.
 export function createWeaponFlight(world, plane) {
   const missiles = createMissiles();
-  const view = createMissileView(world);
+  const live = liveLayer(world); // out of sight during the crash replay
+  const view = createMissileView(live);
   const wrecks = createWreckView(world); // shot-down jets, by either weapon, burning on their way down
   const ground = createGroundTargetView(world); // the parked column, by any weapon
-  const bombs = createBombFlight(world);
+  const bombs = createBombFlight(live);
   const bursts = [];
   let thud = null; // a distant boom that has just arrived, for the sound
   let groundWas = false; // ground mode on the last step
   let stores = null; // the missiles on the wings, for the jet picked now
   let storesFor = '';
+  let past = null; // in a crash replay, what was on the wings at the moment shown
   function hang() {
     if (storesFor === airframe()) return;
     if (stores) plane.remove(stores.group);
@@ -55,6 +58,7 @@ export function createWeaponFlight(world, plane) {
   let seen = null;   // the target the picked missile would go for, or null
   let cue = '';
   let launches = 0;
+  let gone = false;  // the empty jet has hit: nothing guides from it any more
   const heard = { releases: 0, ignitions: 0, roar: 0 }; // what the sound needs: counts, and how near
 
   // The jet number the picked missile would be fired at, or null.
@@ -67,6 +71,23 @@ export function createWeaponFlight(world, plane) {
       return Math.hypot(t.north - own.north, t.east - own.east, t.altitude - own.up) <= MISSILES.aim120.lockRange ? id : null;
     }
     return null;
+  }
+
+  // What is already in the air, one physics step: the missiles fly and the bombs fall. ears: where you
+  // hear them from. link: the jet's radar lock. rest: for bombs.step (bomb-flight.js), before the time.
+  function airborne(dt, own, ears, link, ...rest) {
+    const out = missiles.step(dt, clock.seconds, link);
+    bursts.push(...out.bursts);
+    for (const p of out.bursts) booms.add('missile', p, ears, clock.seconds);
+    const bomb = bombs.step(dt, own, ...rest, clock.seconds, gone);
+    for (const p of bomb.impacts) { booms.add('bomb', p, ears, clock.seconds); sky.blast(p, clock.seconds); }
+    return { ignited: out.ignited, released: bomb.released };
+  }
+
+  function ownState(s) {
+    const q = [s[sim.Q0], s[sim.Q1], s[sim.Q2], s[sim.Q3]];
+    const [vn, ve, vd] = turn(q, [s[sim.U], s[sim.V], s[sim.W]]);
+    return { q, north: s[sim.N], east: s[sim.E], up: s[sim.ALT], vn, ve, vu: -vd };
   }
 
   // The next weapon that has something left (the gun always does).
@@ -110,33 +131,28 @@ export function createWeaponFlight(world, plane) {
     step(dt, input, s, free) {
       if (input.cycle && !cycleWas) next();
       cycleWas = input.cycle;
-      const q = [s[sim.Q0], s[sim.Q1], s[sim.Q2], s[sim.Q3]];
-      const [vn, ve, vd] = turn(q, [s[sim.U], s[sim.V], s[sim.W]]);
-      const own = { q, north: s[sim.N], east: s[sim.E], up: s[sim.ALT], vn, ve, vu: -vd };
+      const own = ownState(s);
+      gone = false;
       if (F16.wcs === 'su27') seen = su27Wcs.step(dt, { weapon, own, lock: lock(), seconds: clock.seconds, free, left: missiles.left(weapon) });
       else seen = free ? aim(own) : null;
       yourLock.id = trackWhileScan.on ? null : lock(); // the enemy's warning receiver shows a lock, not a TWS bug
       tgp.step(dt, own, { x: input.podX, y: input.podY }, clock.seconds); // the targeting pod
       followMode();
       const aimed = seen; // a radar missile needs the lock kept on it (sim/missile-datalink.js)
-      if (input.fire && !triggerWas && free && seen !== null && armament.live() && missiles.fire(weapon, own, seen, () => lock() === aimed)) {
+      if (input.fire && !triggerWas && free && seen !== null && armament.live() && missiles.fire(weapon, own, seen, () => !gone && lock() === aimed)) {
         launches++;
         shake(MISSILES.shake.launch.seconds, MISSILES.shake.launch.strength); // the thump as it drops away
       }
       triggerWas = input.fire;
-      const out = missiles.step(dt, clock.seconds, lock());
+      const ears = [own.north, own.east, own.up];
+      const out = airborne(dt, own, ears, lock(), input.fire, free, weapon === 'gbu12');
       if (F16.wcs === 'su27') su27Wcs.watch(missiles.flying(), lock());
       amraamCues.step(dt, { on: airframe() === 'f16' && weapon === 'aim120', own, lock: lock(), seconds: clock.seconds, flying: missiles.flying(), left: missiles.left('aim120') });
-      bursts.push(...out.bursts);
-      const ears = [own.north, own.east, own.up];
       const away = (p) => Math.hypot(p[0] - own.north, p[1] - own.east, p[2] - own.up);
-      for (const p of out.bursts) booms.add('missile', p, ears, clock.seconds);
-      const bomb = bombs.step(dt, own, input.fire, free, weapon === 'gbu12', clock.seconds);
-      if (bomb.released) {
+      if (out.released) {
         heard.releases++; // the rack's clunk: a bomb has no motor, so no launch sound
         shake(GBU12.shake.seconds, GBU12.shake.strength);
       }
-      for (const p of bomb.impacts) { booms.add('bomb', p, ears, clock.seconds); sky.blast(p, clock.seconds); }
       for (const p of out.ignited) {
         heard.ignitions++;
         if (away(p) < 60) shake(MISSILES.shake.ignite.seconds, MISSILES.shake.ignite.strength); // the motor lights close to you
@@ -148,6 +164,15 @@ export function createWeaponFlight(world, plane) {
       }
       cue = !MISSILES[weapon] ? '' : seen !== null ? (weapon === 'aim9' ? 'TONE' : 'SHOOT') : missiles.left(weapon) ? (weapon === 'aim9' ? 'SRCH' : 'NO LOCK') : 'EMPTY';
     },
+    // After you have ejected, one physics step: nothing more leaves the jet, what has left it goes on.
+    // s: the empty jet's state. out: { ears: your place [north, east, altitude], jetDown }.
+    fly(dt, s, { ears, jetDown }) {
+      gone = jetDown;
+      const own = ownState(s);
+      if (!gone) tgp.step(dt, own, { x: 0, y: 0 }, clock.seconds); // the pod holds its spot, hands off
+      airborne(dt, own, ears, gone ? null : lock(), false, false, false);
+      heard.roar = 0;
+    },
     // surfaces: the jet's, to know which wing has come off with its missiles.
     draw(dt, surfaces) {
       view.update(dt, missiles.flying(), bursts);
@@ -157,14 +182,22 @@ export function createWeaponFlight(world, plane) {
       ground.update(clock.seconds);
       bursts.length = 0;
       hang();
-      stores.update((station) => loadout.on(station), (station) => loadout.slots(station), { '-1': !!surfaces?.wingL, 1: !!surfaces?.wingR });
+      stores.update((station) => (past ? past[station]?.on ?? null : loadout.on(station)), (station) => (past ? past[station]?.slots ?? [] : loadout.slots(station)), { '-1': !!surfaces?.wingL, 1: !!surfaces?.wingR });
     },
     gunSelected: () => weapon === 'gun',
+    // For the crash replay (replay-events-flight.js).
+    replay: {
+      bombs: bombs.falling,
+      takeImpacts: bombs.takeImpacts,
+      stores: (then) => { past = then; },
+      ground: (then) => ground.replay(then),
+    },
+    flying: missiles.flying, // your missiles in the air, for the crash replay
     // The newest still after someone that the enemy can know of: a radar missile only once it is active.
     incoming: () => missiles.flying().filter((m) => m.target !== null && (!MISSILES[m.type].active || m.active)),
     status, // for the HUD and the seeker sound
     takeThud: () => { const was = thud; thud = null; return was; },
     // bombing: this is the "Bombing run" start, which hangs bombs on for the flight. lend: a fight's stores.
-    reset(bombing = false, lend = null) { const kind = bombing ? 'bombing' : lend ?? null; if (kind !== lentFor) loadout.lend(null); lentFor = kind; loadout.lend(bombing ? GBU12.lend[airframe()] : lend, airframe()); tgp.reset(); mfdPages.reset(); su27Wcs.reset(); amraamCues.reset(); bombs.reset(); groundWas = false; missiles.reset(); view.clear(); wrecks.clear(); booms.clear(); thud = null; ground.clear(); bursts.length = 0; weapon = 'gun'; launches = 0; Object.assign(heard, { releases: 0, ignitions: 0, roar: 0 }); triggerWas = cycleWas = false; seen = null; },
+    reset(bombing = false, lend = null) { const kind = bombing ? 'bombing' : lend ?? null; if (kind !== lentFor) loadout.lend(null); lentFor = kind; loadout.lend(bombing ? GBU12.lend[airframe()] : lend, airframe()); tgp.reset(); mfdPages.reset(); su27Wcs.reset(); amraamCues.reset(); bombs.reset(); groundWas = false; missiles.reset(); view.clear(); wrecks.clear(); booms.clear(); thud = null; ground.clear(); bursts.length = 0; weapon = 'gun'; launches = 0; Object.assign(heard, { releases: 0, ignitions: 0, roar: 0 }); triggerWas = cycleWas = false; seen = null; gone = false; },
   };
 }

@@ -15,6 +15,7 @@ export function createBombFlight(world) {
   const view = createBombView(world);
   const flying = []; // { p, v, age, time: the fall expected at release, laser: does it see the spot }
   const bursts = []; // [n, e, u] since the last frame was drawn
+  const impacts = []; // [n, e, u] since the crash replay last asked
   let triggerWas = false, waiting = false; // a press stays good until the cue comes up, for one bomb
   let cue = null, sinceCue = 1;
 
@@ -37,7 +38,8 @@ export function createBombFlight(world) {
   return {
     // One physics step. own: the jet { q, north, east, up, vn, ve, vu }. selected: the GBU-12 is picked.
     // Returns { released, impacts: [[n, e, u]] }.
-    step(dt, own, fire, free, selected, seconds) {
+    // dark: nothing is left to lase for them.
+    step(dt, own, fire, free, selected, seconds, dark = false) {
       const out = { released: false, impacts: [] };
       const pod = tgp.status();
       const spot = pod.point ? [pod.point.north, pod.point.east, pod.point.up] : null;
@@ -66,13 +68,14 @@ export function createBombFlight(world) {
       for (let i = flying.length - 1; i >= 0; i--) {
         const bomb = flying[i];
         const from = [...bomb.p];
-        bomb.laser = !!spot && pod.visible && armament.lasing();
+        bomb.laser = !dark && !!spot && pod.visible && armament.lasing();
         stepBomb(bomb, dt, bomb.laser ? spot : null);
         const at = groundTargets.strike(from, bomb.p, 0, seconds)?.at ?? groundContact(from, bomb.p);
         if (!at && bomb.age < 120) continue;
         const [north, east, up] = at ?? bomb.p;
         groundTargets.blast({ north, east, up }, B.blast.radius, B.blast.strength, seconds);
         bursts.push([north, east, up]);
+        impacts.push([north, east, up]);
         out.impacts.push([north, east, up]);
         flying.splice(i, 1);
       }
@@ -89,6 +92,8 @@ export function createBombFlight(world) {
       const first = flying.reduce((a, b) => (!a || b.time - b.age < a.time - a.age ? b : a), null);
       return { cue, fall: first ? Math.max(0, first.time - first.age) : null, lost: flying.some((b) => !b.laser && b.age > B.arm) };
     },
-    reset() { flying.length = 0; bursts.length = 0; view.clear(); cue = null; sinceCue = 1; triggerWas = waiting = false; },
+    falling: () => flying, // for the crash replay's recording
+    takeImpacts: () => impacts.splice(0),
+    reset() { flying.length = 0; bursts.length = impacts.length = 0; view.clear(); cue = null; sinceCue = 1; triggerWas = waiting = false; },
   };
 }

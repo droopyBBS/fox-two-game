@@ -89,6 +89,6 @@ export function createRefuel() {
     // Your controls as the flight model gets them: next to nothing while the boom is on.
     limit: (input) => hold.limit(input, boom.connected()),
     // For drawing: null while there is no tanker.
-    picture: (t, lag = 0) => (jet ? { at: tanker.pose(t, lag), boom: boom.pose(t), director: boom.director() } : null),
+    picture: (t) => (jet ? { at: tanker.pose(t), boom: boom.pose(t), director: boom.director() } : null),
   };
 }

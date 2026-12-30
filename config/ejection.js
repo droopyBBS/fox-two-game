@@ -16,7 +16,7 @@ export const EJECTION = {
   },
   feet: 1.35,         // the pilot's feet, below the eye
   upright: 2.5,       // seconds to roll the view level. Never snapped: it would be sickening.
-  restartAfter: { landed: 8, water: 8, killed: 3 },
+  restartAfter: { landed: 8, water: 8 }, // killed: the black screen and replay (config/crash.js)
   // The handle, between the knees (cockpit coordinates; y is added to the seat's drop).
   handle: { y: -0.72, z: -0.4, reach: 0.3, pull: 0.08, doubleTap: 0.4 },
 };

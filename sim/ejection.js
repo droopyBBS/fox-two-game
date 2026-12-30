@@ -41,6 +41,12 @@ export function createSeat() {
   };
   const down = () => ['landed', 'water', 'killed'].includes(seat.phase);
   seat.down = down;
+  // The jet hit something with you still in it.
+  seat.kill = () => {
+    enter('killed');
+    seat.velocity = [0, 0, 0];
+    seat.push = 0;
+  };
 
   seat.step = (dt) => {
     seat.since += dt;

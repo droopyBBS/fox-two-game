@@ -138,12 +138,14 @@ export function createEnemyBaseView(world) {
   const craters = [];
   world.add(group);
 
-  function update() {
-    const downs = B.hangars.map((_, i) => enemyBase.hangarDown(i));
+  // past: an earlier moment to show instead (ground-target-view.js), or nothing.
+  function update(past) {
+    const downs = B.hangars.map((h, i) => (past ? past.diedAt(enemyBase.hangarId(i)) !== null : enemyBase.hangarDown(i)));
     if (downs.join() !== shown) { shown = downs.join(); place(downs); }
     const holes = enemyRunway.craters();
-    while (craters.length > holes.length) group.remove(craters.pop());
-    while (craters.length < holes.length) {
+    const wanted = past ? Math.min(past.craters(), holes.length) : holes.length;
+    while (craters.length > wanted) group.remove(craters.pop());
+    while (craters.length < wanted) {
       const hole = holes[craters.length], made = crater();
       made.position.set(hole.east, 0, -hole.north);
       group.add(made);

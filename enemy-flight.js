@@ -10,18 +10,27 @@ import { createMissileView } from './world/missile-view.js';
 import { createBanditView } from './world/bandit-view.js';
 import { buildEnemyJet, SU27_NOZZLES } from './world/enemy-model.js';
 import { shake } from './ui/vibration.js';
+import { liveLayer } from './world/live-layer.js';
 
 // base: sim/enemy-base.js, or nothing while it is not wired in.
 export function createEnemyFlight(world, base) {
   const jets = createEnemyJets({ base, counter: () => createCountermeasureFlight(world) });
+  const live = liveLayer(world); // out of sight during the crash replay
   const views = jets.jets.map(() => {
     const look = buildEnemyJet();
-    return { gear: look.gear, view: createBanditView(world, { model: look.model, nozzles: SU27_NOZZLES }) };
+    return { gear: look.gear, view: createBanditView(live, { model: look.model, nozzles: SU27_NOZZLES }) };
   });
-  const tracers = createShotEffects(world);
-  const missileView = createMissileView(world);
+  const tracers = createShotEffects(live);
+  const missileView = createMissileView(live);
   const bursts = [], hits = []; // since the last frame was drawn
   let shown = false;
+
+  // How jet i looks now.
+  function look(j, i) {
+    const { phase, gear } = jets.scramble.jet(i);
+    const burner = j.fighting ? j.bandit.burner() : phase === 'roll' || phase === 'climb';
+    return { state: j.bandit.aircraft.state, alive: !jets.isDown(i), burner, firing: j.firing, stage: j.bandit.damage.stage(), gear };
+  }
 
   function clear() {
     for (const { view } of views) view.clear();
@@ -46,15 +55,23 @@ export function createEnemyFlight(world, base) {
       return out;
     },
     warning: jets.warning,
+    // For the crash replay's recording (sim/replay-others.js), or null while the area is not there.
+    snapshot() {
+      if (!jets.live()) return null;
+      return {
+        jets: jets.jets.map((j, i) => ({ id: j.id, look: 'su27', ...look(j, i) })),
+        missiles: jets.jets.flatMap((j) => j.missiles.flying()),
+        stage: jets.damage.stage(), hits: jets.you.hits(), struckBy: jets.you.struckBy(), shooter: jets.shooter(),
+      };
+    },
     // Once a frame. others: more missiles to draw and hear, the ground defences' (enemy-defence-flight.js).
     draw(dt, aircraft, others) {
       if (!jets.live()) return;
       shown = true;
       jets.jets.forEach((j, i) => {
         views[i].gear(jets.scramble.jet(i).gear);
-        const enemy = { state: j.bandit.aircraft.state, alive: !jets.isDown(i), burner: j.fighting ? j.bandit.burner() : ['roll', 'climb'].includes(jets.scramble.jet(i).phase), firing: j.firing, stage: j.bandit.damage.stage() };
         // The first view also draws your own jet's smoke.
-        views[i].view.update(dt, enemy, i === 0 ? { state: aircraft.state, stage: jets.damage.stage() } : null);
+        views[i].view.update(dt, look(j, i), i === 0 && aircraft ? { state: aircraft.state, stage: jets.damage.stage() } : null);
         j.counter.draw(dt);
       });
       tracers.update(dt, jets.jets.flatMap((j) => j.gun.bullets()), { hits });

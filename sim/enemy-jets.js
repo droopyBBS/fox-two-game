@@ -37,6 +37,7 @@ export function createEnemyJets({ base = WHOLE, counter = NO_FLARES, random = Ma
   const you = createYourJet(mine);
   const scramble = createScramble();
   let live = false, stamp = 0, told = false;
+  let shooter = null, counted = 0; // the jet that last hit you, and your hits counted so far
   let asleep = false, saidAsleep = false; // for your jet (fightsBack), and whether you have been told
 
   const jets = ENEMY_BASE.hangars.map((spot, k) => {
@@ -126,6 +127,7 @@ export function createEnemyJets({ base = WHOLE, counter = NO_FLARES, random = Ma
     jets,
     you, // you as their weapons find you: the ground defences shoot at the same (sim/defences.js)
     live: () => live,
+    shooter: () => shooter,
     scramble,
     // Every restart, after your own weapons' (which clear who has been shot down).
     reset(aircraft, where) {
@@ -133,6 +135,8 @@ export function createEnemyJets({ base = WHOLE, counter = NO_FLARES, random = Ma
       sky.join(live ? source : null);
       kills.join(live ? struck : null);
       told = saidAsleep = false;
+      shooter = null;
+      counted = 0;
       asleep = !fightsBack();
       scramble.reset();
       mine.reset();
@@ -170,6 +174,7 @@ export function createEnemyJets({ base = WHOLE, counter = NO_FLARES, random = Ma
         }
       }
       const threats = []; // their radars, for your warning scope
+      if (you.hits() !== counted) shooter = null; // the ground has hit you since
       for (const j of jets) {
         const { bandit } = j;
         let act = { gun: false, missile: false, flare: false };
@@ -198,14 +203,17 @@ export function createEnemyJets({ base = WHOLE, counter = NO_FLARES, random = Ma
         if (radar.shoot) j.missiles.fire('r27r', own, 0, j.radar.holds);
         threats.push(...radar.threats);
         j.firing = act.gun && !dead(j) && !gone;
+        const before = you.hits();
         out.hits.push(...asF16(() => j.gun.step(dt, j.firing, own, clock.seconds)).hits);
         out.bursts.push(...j.missiles.step(dt, clock.seconds).bursts);
+        if (you.hits() > before) shooter = j.id;
 
         if (!gone && !dead(j) && touching(you.balls(), { q: j.at.q, north: j.at.north, east: j.at.east, up: j.at.altitude, shape: SU27_FLIGHT.hitbox.balls })) {
           destroy(j);
           out.destroyed = true;
         }
       }
+      counted = you.hits();
       rwr.report('jets', threats);
       const felt = you.report(dt, gone);
       out.shake = felt.shake;

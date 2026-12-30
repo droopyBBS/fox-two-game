@@ -24,6 +24,15 @@ export function createFlicker() {
       }
       return now;
     },
+    // In place of frame() where the flicker must not be left to chance (the replay, which can stand
+    // still): lit or not, and random(i), 0 to 1.
+    still(lit, random) {
+      now.lit = lit;
+      now.strength = F.dim + (1 - F.dim) * random(0);
+      now.length = F.short + (1 - F.short) * random(1);
+      now.roll = (random(2) - 0.5) * F.wobble;
+      return now;
+    },
     reset() { age = Infinity; due = 0; now.lit = false; },
   };
 }

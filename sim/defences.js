@@ -22,6 +22,7 @@ import { enemyBase } from './enemy-base.js';
 // otherMissiles: the enemy jets', for the A-10's missile warning (sim/maws.js).
 export function createDefences({ you, base = enemyBase, samMissile = createSamMissile(you.view), otherMissiles = () => [], random = Math.random }) {
   let live = false;
+  let by = null; // the unit whose round or missile last hit you
   const bursts = [], puffs = []; // since last taken
 
   const units = base.defences().map((d, k) => {
@@ -44,6 +45,7 @@ export function createDefences({ you, base = enemyBase, samMissile = createSamMi
   function reset(where) {
     live = inArea(where) && fightsBack();
     bursts.length = puffs.length = 0;
+    by = null;
     for (const [k, u] of units.entries()) {
       u.wait = (2 * k + 0.5) * STEP; // its first look on step 2k + 1
       u.seen = u.lost = u.held = u.lock = u.gap = u.coast = 0;
@@ -129,6 +131,7 @@ export function createDefences({ you, base = enemyBase, samMissile = createSamMi
     const threats = [];
     units.forEach((u, i) => {
       u.down = state[i].down;
+      const hits = you.hits?.() ?? 0;
       const C = DEFENCES[u.kind];
       let range = null;
       const look = (u.wait -= dt) <= 0; // the beat runs on even while it does not look
@@ -147,6 +150,7 @@ export function createDefences({ you, base = enemyBase, samMissile = createSamMi
         if (!u.down && target) manpad(u, dt, me, range, heat);
         bursts.push(...u.missiles.step(dt, seconds).bursts);
       } else sam(u, dt, me, range, seconds);
+      if ((you.hits?.() ?? 0) > hits) by = u.id; // only its own rounds and missiles moved just now
       if (u.state) threats.push({ id: u.id, label: C.label, state: u.state, shot: u.state === 'launch' ? samMissile.shot?.() : 0, north: u.north, east: u.east, altitude: u.top });
     });
     rwr.report('defences', threats);
@@ -158,6 +162,7 @@ export function createDefences({ you, base = enemyBase, samMissile = createSamMi
   return {
     reset, step, units, flying,
     live: () => live,
+    gotBy: () => by,
     takeBursts: () => bursts.splice(0),
     takePuffs: () => puffs.splice(0),
     // For the warning beeps: one of their missiles is closing on you.

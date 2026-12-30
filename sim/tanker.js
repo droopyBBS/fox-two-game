@@ -4,7 +4,6 @@
 import { G } from './state.js';
 
 const DEG = Math.PI / 180;
-const KEPT = 15; // seconds of its past kept, for the crash replay
 const between = (a, b, t) => a + (b - a) * t;
 
 // A left turn of 180 degrees: the bank rolls in, is held, and rolls out again.
@@ -30,8 +29,6 @@ export function createTanker() {
   let straight = 0;      // the length of its straight legs, metres
   let toGo = Infinity;   // metres of straight left
   let turn = null;       // while turning: { t, from }
-  const past = [];       // [north, east, heading, bank] a step apart
-  let pace = 1 / 120;
 
   function leg(dt) {
     let heading = s.heading;
@@ -63,32 +60,19 @@ export function createTanker() {
       straight = racetrack?.straight ?? 0;
       toGo = racetrack ? first : Infinity;
       turn = null;
-      past.length = 0;
     },
     step(dt) {
       Object.assign(before, s);
-      past.push([s.north, s.east, s.heading, s.bank]);
-      pace = dt;
-      if (past.length > KEPT / dt) past.shift();
       leg(dt);
     },
-    // t of the way from the step before to this one, or `lag` seconds ago (the crash replay).
-    pose(t, lag = 0) {
-      let from = before, to = s, share = t;
-      if (lag && past.length) {
-        const back = Math.max(0, past.length - lag / pace);
-        const i = Math.min(past.length - 1, Math.floor(back));
-        const at = (p) => ({ north: p[0], east: p[1], heading: p[2], bank: p[3], altitude: s.altitude });
-        from = at(past[i]);
-        to = i + 1 < past.length ? at(past[i + 1]) : s;
-        share = back - i;
-      }
+    // t of the way from the step before to this one.
+    pose(t) {
       return {
-        north: between(from.north, to.north, share),
-        east: between(from.east, to.east, share),
-        altitude: between(from.altitude, to.altitude, share),
-        heading: between(from.heading, to.heading, share),
-        bank: between(from.bank, to.bank, share),
+        north: between(before.north, s.north, t),
+        east: between(before.east, s.east, t),
+        altitude: between(before.altitude, s.altitude, t),
+        heading: between(before.heading, s.heading, t),
+        bank: between(before.bank, s.bank, t),
       };
     },
     // A point in the world (north, east, down) in the tanker's frame.

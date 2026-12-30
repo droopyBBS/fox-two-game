@@ -18,7 +18,7 @@ export function createEjection(aircraft, controlsState) {
   if (underRoof(s[sim.N], s[sim.E], s[sim.ALT])) return null;
 
   // Nobody is flying it now. On the ground it is left at idle, braked.
-  const unmanned = { ...controlsState, pitch: 0, roll: 0, yaw: 0, chocked: false, wheelBrake: 0 };
+  const unmanned = { ...controlsState, pitch: 0, roll: 0, yaw: 0, chocked: false, wheelBrake: 0, fire: false, ejected: true };
   if (aircraft.onGround) Object.assign(unmanned, { throttle: 0, parked: true });
 
   const seat = createSeat();
@@ -28,8 +28,8 @@ export function createEjection(aircraft, controlsState) {
   const eye = new THREE.Vector3();
   const jetTurn = new THREE.Quaternion(), before = new THREE.Quaternion();
   const startTurn = new THREE.Quaternion(), level = new THREE.Quaternion();
-  let waiting = 0;
   let upright = 0;
+  let heading = 0; // radians, the jet's as you left it
   let wreck = null;
 
   // The pilot's eye in the drawing's axes, for a jet in this state.
@@ -45,43 +45,54 @@ export function createEjection(aircraft, controlsState) {
     const up = [-2 * (q1 * q3 + q0 * q2), -2 * (q2 * q3 - q0 * q1), -(1 - 2 * (q1 * q1 + q2 * q2))];
     eyeOf(s[sim.N], s[sim.E], s[sim.ALT], attitude(s, startTurn), eye);
     seat.follow(-eye.z, eye.x, eye.y, [r.track[0], r.track[1], -r.climb], up);
-    level.setFromAxisAngle(UP, -THREE.MathUtils.degToRad(r.heading));
+    heading = THREE.MathUtils.degToRad(r.heading);
+    level.setFromAxisAngle(UP, -heading);
   }
   ride();
   now.set(seat.east, seat.alt, -seat.north);
   last.copy(now);
 
-  // Returns true when it is time to start again.
-  function advance(dt) {
-    waiting += dt;
-    while (waiting >= sim.STEP) {
-      waiting -= sim.STEP;
-      previous.set(s);
-      if (!wreck) {
-        sim.step(aircraft, unmanned, sim.STEP);
-        if (aircraft.event) {
-          // Crashed, or flown off the map (then nothing is left to see).
-          wreck = { north: s[sim.N], east: s[sim.E], altitude: aircraft.event === 'crash' ? s[sim.ALT] : -1000 };
-          previous.set(s);
-          // How loud its explosion is from where the seat is now.
-          wreck.loud = loudnessAt(Math.hypot(wreck.north - seat.north, wreck.east - seat.east, wreck.altitude - seat.alt));
-        }
+  // How the seat is turned: rolled upright bit by bit after it leaves the jet.
+  const seatTurn = (out) => out.slerpQuaternions(startTurn, level, upright * upright * (3 - 2 * upright));
+
+  // One physics step.
+  function step() {
+    previous.set(s);
+    if (!wreck) {
+      sim.step(aircraft, unmanned, sim.STEP);
+      if (aircraft.event) {
+        // Crashed, or flown off the map (then nothing is left to see).
+        const crashed = aircraft.event === 'crash';
+        wreck = { north: s[sim.N], east: s[sim.E], altitude: crashed ? s[sim.ALT] : -1000, crashed };
+        previous.set(s);
+        // How loud its explosion is from where the seat is now.
+        wreck.loud = loudnessAt(Math.hypot(wreck.north - seat.north, wreck.east - seat.east, wreck.altitude - seat.alt));
+        if (crashed && seat.phase === 'canopy') seat.kill(); // you had not got out
       }
-      last.copy(now);
-      seat.step(sim.STEP);
-      if (seat.phase === 'canopy') ride();
-      else upright = Math.min(1, upright + sim.STEP / E.upright);
-      now.set(seat.east, seat.alt, -seat.north);
     }
-    return seat.down() && seat.since > E.restartAfter[seat.phase];
+    last.copy(now);
+    seat.step(sim.STEP);
+    if (seat.phase === 'canopy') ride();
+    else upright = Math.min(1, upright + sim.STEP / E.upright);
+    now.set(seat.east, seat.alt, -seat.north);
   }
 
+  // Time to start again. Being killed goes to the replay instead (bail-out-flight.js).
+  const over = () => seat.down() && seat.since > E.restartAfter[seat.phase];
+
+  // What the replay records of the seat.
+  const recorded = new THREE.Quaternion();
+  const record = () => ({
+    north: seat.north, east: seat.east, alt: seat.alt, heading, turn: seatTurn(recorded).toArray(),
+    chute: seat.chute, t: seat.t, since: seat.since, phase: seat.phase,
+    jetDown: wreck && (wreck.crashed ? 'crash' : 'gone'),
+  });
+
   // The player stays at the origin, so the world and the empty jet are drawn around them.
-  // jet is the player's frame, plane the aircraft inside it.
-  function place(jet, plane, world) {
-    const t = waiting / sim.STEP;
+  // jet is the player's frame, plane the aircraft inside it. t: between the last two steps, 0 to 1.
+  function place(jet, plane, world, t) {
     const at = eye.lerpVectors(last, now, t);
-    jet.quaternion.slerpQuaternions(startTurn, level, upright * upright * (3 - 2 * upright));
+    seatTurn(jet.quaternion);
     world.position.copy(at).negate();
 
     const between = (i) => THREE.MathUtils.lerp(previous[i], s[i], t);
@@ -111,5 +122,7 @@ export function createEjection(aircraft, controlsState) {
     };
   }
 
-  return { advance, place, readings };
+  const out = () => ({ ears: [seat.north, seat.east, seat.alt], jetDown: !!wreck });
+
+  return { step, over, place, readings, out, seat: record, stick: unmanned, killed: () => seat.phase === 'killed' };
 }

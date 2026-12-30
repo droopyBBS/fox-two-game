@@ -29,6 +29,7 @@ export function createGun(targets = sky, spec = () => GUN) {
   let count = 0;  // rounds fired this flight, to pick the tracers
   let firing = false;
   const bullets = []; // { n, e, u, vn, ve, vu, aim, age, tracer }
+  let struck = [];    // where rounds struck since last asked, for the crash replay
 
   // own: { q, north, east, up, vn, ve, vu } of the jet's centre of gravity, velocity over the ground.
   function emit(dt, own) {
@@ -96,14 +97,18 @@ export function createGun(targets = sky, spec = () => GUN) {
   function step(dt, trigger, own, seconds) {
     firing = trigger && rounds > 0;
     if (firing) { owed += spec().rate * dt; emit(dt, own); } else owed = 0;
-    return fly(dt, seconds);
+    const out = fly(dt, seconds);
+    for (const h of out.hits) if (struck.length < 64) struck.push(h.at);
+    return out;
   }
 
   return {
     step,
     bullets: () => bullets,
+    spec,
+    takeStruck() { const was = struck; if (was.length) struck = []; return was; },
     rounds: () => rounds,
     firing: () => firing,
-    reset() { rounds = spec().rounds; owed = 0; count = 0; firing = false; bullets.length = 0; targets.onReset?.(); },
+    reset() { rounds = spec().rounds; owed = 0; count = 0; firing = false; bullets.length = 0; struck = []; targets.onReset?.(); },
   };
 }

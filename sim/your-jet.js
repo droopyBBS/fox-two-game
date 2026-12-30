@@ -16,6 +16,7 @@ export function createYourJet(damage, hits = () => 1) {
   let me = null, heat = 'mil', flares = [], stamp = 0;
   let hurt = null; // what hit you on this step: 'round' or 'missile'
   let stage = 0, soundGap = 0;
+  let taken = 0, struckBy = null; // hits this flight; the missile's number, if the last one was a missile
 
   return {
     // The only thing an enemy's gun and missiles can find.
@@ -25,6 +26,8 @@ export function createYourJet(damage, hits = () => 1) {
       isDown: () => damage.destroyed(),
       hit(i, seconds, points, info) {
         if (damage.destroyed()) return false;
+        taken++;
+        struckBy = info?.missile ? info.id : null;
         if (info?.missile) { damage.missile(); hurt = 'missile'; }
         else { for (let n = 0; n < hits(); n++) damage.round(); hurt ??= 'round'; }
         return damage.destroyed();
@@ -32,7 +35,9 @@ export function createYourJet(damage, hits = () => 1) {
       flares: () => flares,
       list: () => (damage.destroyed() ? [] : [{ i: 0, at: me, balls: balls(me.q, me.north, me.east, me.altitude, PLAYER_HITBOX.balls) }]),
     },
-    reset() { hurt = null; stage = soundGap = 0; flares = []; },
+    reset() { hurt = struckBy = null; stage = soundGap = taken = 0; flares = []; },
+    hits: () => taken,
+    struckBy: () => struckBy,
     // Where you are on this step (bandit's body()), your throttle lever and your flares in the air.
     set(body, lever, thrown, seconds) {
       me = body;

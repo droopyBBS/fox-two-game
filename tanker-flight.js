@@ -12,6 +12,8 @@ export function createTankerFlight(world) {
   const view = createTankerView(world);
   let breakaways = 0; // counted so far
   let signal = 0;     // seconds left of the breakaway lights
+  const signals = () => ({ close: airRefuel.open() && (airRefuel.info?.range ?? Infinity) < L.quietRange, breakaway: signal > 0 });
+  function show(at, seen) { view.show(at, seen?.boom, seen?.director, signals()); }
   return {
     ...refuel,
     reset(start) {
@@ -30,11 +32,33 @@ export function createTankerFlight(world) {
       breakaways = airRefuel.breakaways;
       return out;
     },
-    // t: of the way between physics steps. lag: seconds ago, in a crash replay.
-    pose(t, lag = 0) {
-      const seen = refuel.picture(t, lag);
-      const close = airRefuel.open() && (airRefuel.info?.range ?? Infinity) < L.quietRange;
-      view.show(seen?.at ?? null, seen?.boom, seen?.director, { close, breakaway: signal > 0 });
+    // t: of the way between physics steps.
+    pose(t) {
+      const seen = refuel.picture(t);
+      show(seen?.at ?? null, seen);
+    },
+    // The tanker's part of the crash replay (crash-flight.js): where it was, its boom and its
+    // lights, on its own track.
+    replay(timeline) {
+      // place and bank (5), boom (3), director lamps (there, up-down, fore-aft), close, breakaway
+      const track = timeline.track({ size: 13, held: [8, 9, 10, 11, 12] });
+      const row = new Float64Array(13);
+      return {
+        step() {
+          const seen = refuel.picture(1);
+          if (!seen?.at) return;
+          const { at, boom, director } = seen, lit = signals();
+          track.write([at.north, at.east, at.altitude, at.heading, at.bank, boom.elevation, boom.azimuth, boom.extend,
+            director ? 1 : 0, director?.vertical ?? 0, director?.foreAft ?? 0, lit.close ? 1 : 0, lit.breakaway ? 1 : 0]);
+        },
+        // held: seconds the replay has stood at its end.
+        show(time, held = 0) {
+          const there = track.read(time, row);
+          const [north, east, altitude, heading, bank, elevation, azimuth, extend, lamps, vertical, foreAft, close, breakaway] = row;
+          view.show(there ? { north, east, altitude, heading, bank } : null, { elevation, azimuth, extend },
+            lamps ? { vertical, foreAft } : null, { close: !!close, breakaway: !!breakaway }, time + held);
+        },
+      };
     },
   };
 }

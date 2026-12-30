@@ -11,30 +11,40 @@ import { buildJet } from './traffic.js';
 import { buildEnemyWreck } from './enemy-model.js';
 import { MOST_JETS } from '../sim/kills.js';
 import { createBillboards } from './billboards.js';
+import { liveLayer } from './live-layer.js';
 
 const G = 9.80665;
 const random = () => Math.random() * 2 - 1;
 
-export function createWreckView(world) {
-  const wrecks = createWrecks();
-
+// The F-16 burnt black, turning about its centre of gravity.
+function buildCharredJet() {
   const model = buildJet();
   const [paint, ...glass] = model.children; // the painted solids come first, then the canopy glass
   model.remove(...glass); // it has burst
   paint.material = paint.material.clone();
   paint.material.color.set(WRECK.charred);
   model.position.set(-CG[0], -CG[1], -CG[2]); // so it tumbles about its centre of gravity
+  return model;
+}
+
+// A copy of it that shares its shapes: the jet is built only once, for here and the crash replay.
+let charred = null;
+export const charredJet = () => (charred ??= buildCharredJet()).clone();
+
+export function createWreckView(world) {
+  const wrecks = createWrecks();
+  const live = liveLayer(world); // out of sight during the crash replay, which draws its own
   const holder = (shape) => {
     const body = new THREE.Group();
     body.add(shape);
     body.rotation.order = 'YXZ';
     body.scale.setScalar(WRECK.side);
     body.visible = false;
-    world.add(body);
+    live.add(body);
     return body;
   };
   // Jets numbered past the circling ones are the enemy area's Su-27s (sim/sky.js).
-  const bodies = Array.from({ length: TRAFFIC.count }, () => holder(model.clone()));
+  const bodies = Array.from({ length: TRAFFIC.count }, () => holder(charredJet()));
   const enemies = Array.from({ length: MOST_JETS - TRAFFIC.count }, () => holder(buildEnemyWreck()));
   let su27 = null; // a fight's Su-27 enemy, built when one is first shot down
 
@@ -43,7 +53,7 @@ export function createWreckView(world) {
   const glow = createBillboards({ most: TRAFFIC.count * 3, additive: true, lumpy: false, minAngle: WRECK.fire.minAngle });
   fire.mesh.renderOrder = 6; // over the smoke
   glow.mesh.renderOrder = 7;
-  world.add(smoke.mesh, fire.mesh, glow.mesh);
+  live.add(smoke.mesh, fire.mesh, glow.mesh);
 
   // Puffs in the air: { x, y, z, vx, vy, vz, age, life, from, to (size), colour: [r, g, b], end, alpha, fall }
   const smokes = [], flames = [];

@@ -144,19 +144,19 @@ renderer.setAnimationLoop((time) => {
     controls.state.engine = startup.thrust();
     controls.state.ready = startup.complete() && radio.mayMove(); // brakes hold
     controls.state.chocked = controls.state.parked && !controls.state.ready;
-    flight.advance(dt, now);
+    flight.advance(dt, now, hands);
     if (!flight.crashed()) startup.burn(dt, aircraft.state[sim.POW]);
     menu.result(flight.takeResult()); // a fight is over
   }
-  flight.place();
+  flight.place(paused);
   loadout.show(menu.onLoadout());
 
-  const r = flight.readings();
-  world.userData.follow(r.north, r.east);
-  terrain.update(r.north, r.east);
+  const r = flight.readings(), shown = flight.shown(r, controls); // shown: in a crash replay, the past
+  world.userData.follow(shown.north, shown.east);
+  terrain.update(shown.north, shown.east);
   cockpit.userData.hood.set(canopy.open());
   cockpit.userData.canopyLever.update(canopy.selectedOpen(), used.inReach === 'canopy');
-  updateCockpit(cockpit, controls, hands, r.gear, dt, r.power * startup.thrust(), startup, used.inReach, flight.surfaces()); // also while paused, so your hands keep moving
+  updateCockpit(cockpit, shown.controls, hands, shown.gear, dt * shown.rate, shown.power * startup.thrust(), startup, used.inReach, flight.surfaces()); // also while paused, so your hands keep moving
   const gearTravelling = flightData(r, { now, paused, hands });
   cockpit.userData.fuel?.set(startup.fuel()); cockpit.userData.glass?.update(r, startup); // fuel bar, F-18 screens
   ejection.update(r, paused ? 0 : dt, hands, controls.inReach.eject);

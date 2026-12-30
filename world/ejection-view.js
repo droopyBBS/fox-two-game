@@ -3,14 +3,9 @@
 import * as THREE from 'three';
 import { COCKPIT } from '../config/cockpit.js';
 import { HANDLE_AT } from '../input/eject-handle.js';
-import { createSolids } from '../cockpit/parts.js';
-import { buildSeat } from '../cockpit/seat.js';
-import { buildSu27Seat } from '../su27/seat.js';
-import { airframe } from '../sim/airframe.js';
-import { createPilotBody } from '../cockpit/pilot-body.js';
-import { createParachute } from './parachute.js';
+import { createFigure } from './ejection-figure.js';
 import { createEjectionEffects } from './ejection-effects.js';
-import { takeCockpit } from './ejection-taken.js';
+import { takeCockpit, throwHood } from './ejection-taken.js';
 
 // A dark ring closing in on the view, and a flash.
 function createVision() {
@@ -35,36 +30,10 @@ function createVision() {
   } };
 }
 
-// The seat with you in it, built from the cockpit's own parts (the Su-27's is its own K-36).
-function createChair(id) {
-  const solids = createSolids({ shade: true });
-  const down = new THREE.Matrix4().makeTranslation(0, -COCKPIT.chairDrop, 0);
-  const lowered = { add: (g, c, p, r) => solids.add(g, c, p, r, down) };
-  const lean = THREE.MathUtils.degToRad(COCKPIT.seatLeanDeg);
-  if (id === 'su27') buildSu27Seat(lowered, lean);
-  else buildSeat(lowered, { add() {} }, lean);
-  return solids.mesh();
-}
-
 export function createEjectionView({ jet, cockpit, camera, world }) {
-  const rig = new THREE.Group(); // you, your seat and the flame: this is what shakes
-  const chair = new THREE.Group(); // holds the picked jet's seat, built the first time it is needed
-  const seats = {};
-  const fit = () => {
-    const id = airframe() === 'su27' ? 'su27' : 'f16';
-    if (!seats[id]) chair.add(seats[id] = createChair(id));
-    for (const [other, mesh] of Object.entries(seats)) mesh.visible = other === id;
-  };
-  const legs = createPilotBody();
-  legs.position.y = -COCKPIT.pilotDrop;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.2, 12, 1, true), new THREE.MeshBasicMaterial({
-    color: 0xffa030, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-  }));
-  flame.position.set(0, -2.5 - COCKPIT.pilotDrop, 0.25);
-  flame.rotation.x = Math.PI; // point downwards
-  rig.add(chair, legs, flame);
-  const chute = createParachute();
-  jet.add(rig, chute.group);
+  const figure = createFigure(); // you, your seat and the parachute
+  const { rig } = figure; // this is what shakes
+  jet.add(rig, figure.chute);
 
   // The seat's own handle is drawn in cockpit/seat.js; this glow shows when a hand is near it.
   const glow = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12),
@@ -92,19 +61,17 @@ export function createEjectionView({ jet, cockpit, camera, world }) {
     if (!e) {
       if (taken) restore();
       phase = null;
-      rig.visible = chute.group.visible = false;
+      rig.visible = figure.chute.visible = false;
       vision.set(0, 0);
       return;
     }
-    if (!taken) { fit(); taken = takeCockpit(cockpit); }
+    if (!taken) { figure.fit(); taken = takeCockpit(cockpit); }
     const { pilot, hood, home } = taken;
     time += dt;
     const fired = e.phase !== 'canopy';
     const boost = e.phase === 'rocket';
 
-    // The canopy tumbles away up and behind.
-    hood.position.set(home.x, home.y + 30 * e.t * e.t + 2 * e.t, home.z + 25 * e.t * e.t);
-    hood.visible = e.t < 1.4;
+    throwHood(hood, home, e.t);
     pilot.group.visible = !fired;
     // Your arms stay with you (hand poses are in your frame, not the jet's), and still follow your hands.
     pilot.loose = fired;
@@ -112,30 +79,15 @@ export function createEjectionView({ jet, cockpit, camera, world }) {
       jet.add(pilot.armsGroup);
       pilot.armsGroup.position.set(0, -COCKPIT.pilotDrop, 0);
     }
-    rig.visible = fired && e.phase !== 'water';
-    flame.visible = boost;
-    flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
-
-    // Under the open chute the empty seat drops away, leaving you hanging.
-    const falling = e.phase === 'chute' ? Math.max(0, e.since - 1.2) : boost || e.phase === 'coast' || !fired ? 0 : 9;
-    chair.visible = falling < 1.5;
-    chair.position.set(0, -5 * falling * falling, 1.5 * falling);
-    chair.rotation.x = falling * 1.5;
-
-    // Once the seat has dropped away your legs swing down and dangle.
-    const hang = e.phase === 'chute' ? Math.min(1, Math.max(0, (e.since - 1) / 1.2)) : ['landed', 'killed', 'water'].includes(e.phase) ? 1 : 0;
-    legs.userData.legs.pose(0, hang * hang * (3 - 2 * hang), time);
+    figure.pose(e, time, Math.random());
 
     const opening = e.phase === 'chute' ? Math.max(0, 1 - e.since / 0.9) : 0;
     const shake = boost ? 0.022 : opening * 0.03;
     const jolt = e.phase === 'chute' && e.since < 0.6 ? -0.09 * Math.sin((e.since / 0.6) * Math.PI) : 0;
     rig.position.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake + jolt, (Math.random() - 0.5) * shake);
 
-    const collapse = e.phase === 'water' ? 1 : e.phase === 'landed' || e.phase === 'killed' ? Math.min(1, e.since / 2.5) : 0;
-    chute.set(e.chute, collapse, time);
-
     const dark = boost ? Math.min(1, e.since / 0.15) : e.phase === 'coast' ? Math.max(0, 1 - e.since / 1.2) : opening * 0.7;
-    const flash = boost ? Math.max(0, 0.6 - e.since * 4) : e.phase === 'killed' ? Math.min(1, 0.4 + e.since) : 0;
+    const flash = boost ? Math.max(0, 0.6 - e.since * 4) : 0; // killed: it fades to black instead (crash-flight.js)
     vision.set(dark, flash);
 
     // Both controllers, as hard as they go. A tick at a time, since a pulse cannot be long.

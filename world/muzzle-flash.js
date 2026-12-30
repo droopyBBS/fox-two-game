@@ -6,6 +6,7 @@ import { GUN } from '../config/gun.js';
 import { createFlicker } from './muzzle-flicker.js';
 import { airframe } from '../sim/airframe.js';
 import { createBillboards } from './billboards.js';
+import { noise } from '../sim/replay-noise.js';
 
 const material = () => new THREE.MeshBasicMaterial({
   vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
@@ -94,18 +95,25 @@ export function createMuzzleFlash(plane) {
     soft.end();
   }
   build();
+  let held = false; // the replay says how it looks
+
+  function draw(look) {
+    group.visible = look.lit;
+    if (!look.lit) return;
+    paint.opacity = haze.opacity = look.strength;
+    flame.scale.z = look.length;
+    flame.rotation.z = look.roll;
+    if (GUN.flash.front) glows(look.strength);
+  }
 
   return {
     fire: flicker.fire,
-    update(dt) {
-      const look = flicker.frame(dt);
-      group.visible = look.lit;
-      if (!look.lit) return;
-      paint.opacity = haze.opacity = look.strength;
-      flame.scale.z = look.length;
-      flame.rotation.z = look.roll;
-      if (GUN.flash.front) glows(look.strength);
+    update(dt) { if (!held) draw(flicker.frame(dt)); },
+    // The flash as the replay shows it at its moment t, until the next restart.
+    hold(on, t) {
+      held = true;
+      draw(flicker.still(on, (i) => noise(t, i)));
     },
-    clear() { build(); flicker.reset(); group.visible = false; }, // called at every restart, so after a jet change
+    clear() { build(); flicker.reset(); held = false; group.visible = false; }, // called at every restart, so after a jet change
   };
 }

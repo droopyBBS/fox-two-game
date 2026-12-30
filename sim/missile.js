@@ -141,7 +141,7 @@ export function createMissiles(targets = sky, stores = loadout) {
         const to = jetAt(targets, m.target, seconds + dt);
         const d = closest(from, [m.n, m.e, m.u], truth.p, to.p);
         if (d < M.fuze) {
-          if (targets.hit(m.target, seconds, 999, { missile: true })) out.downed.push({ jet: m.target, at: [m.n, m.e, m.u] });
+          if (targets.hit(m.target, seconds, 999, { missile: true, id: m.id })) out.downed.push({ jet: m.target, at: [m.n, m.e, m.u] });
           out.bursts.push([m.n, m.e, m.u]);
           ended = 'burst';
           struck = true;

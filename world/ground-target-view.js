@@ -75,6 +75,8 @@ export function createGroundTargetView(world) {
   for (const s of [smoke, fire, glow]) { s.mesh.visible = false; world.add(s.mesh); }
 
   const smokes = [], flames = [];
+  let past = null; // { diedAt(id), craters() } while the crash replay shows an earlier moment
+  const burnt = vehicles.map(() => false); // which are painted charred
   const seen = vehicles.map(() => null); // the death each vehicle is drawn for
   const timers = vehicles.map(() => ({ flame: 0, smoke: 0 }));
   let last = null;
@@ -84,10 +86,11 @@ export function createGroundTargetView(world) {
     pool.push({ age: 0, vx: 0, vy: 0, vz: 0, ...p });
   }
 
-  function char(id, burnt) {
-    if (!slot[id]) return; // a shelter: enemy-base-view.js swaps it for rubble
+  function char(id, burnt_) {
+    if (!slot[id] || burnt[id] === burnt_) return; // a shelter: enemy-base-view.js swaps it for rubble
+    burnt[id] = burnt_;
     const { mesh, i } = slot[id];
-    mesh.setColorAt(i, burnt ? charred : whole);
+    mesh.setColorAt(i, burnt_ ? charred : whole);
     mesh.instanceColor.needsUpdate = true;
   }
 
@@ -151,6 +154,24 @@ export function createGroundTargetView(world) {
     glow.mesh.visible = glowing > 0;
     draw(smokes, smoke, dt);
     draw(flames, fire, dt);
+    if (past) showPast();
+  }
+
+  // As it was then: the hulks, shelters and craters. The replay draws its own fire and smoke.
+  function showPast() {
+    for (const v of vehicles) char(v.id, past.diedAt(v.id) !== null);
+    enemy.update(past);
+    for (const s of [smoke, fire, glow]) s.mesh.visible = false;
+  }
+
+  // then: what to show instead of now, or null to go back to now.
+  function replay(then) {
+    const was = past;
+    past = then;
+    if (past) return showPast();
+    if (!was) return;
+    for (const v of vehicles) char(v.id, seen[v.id] !== null);
+    enemy.update();
   }
 
   function clear() {
@@ -161,5 +182,5 @@ export function createGroundTargetView(world) {
     for (const s of [smoke, fire, glow]) { s.begin(); s.end(); s.mesh.visible = false; }
   }
 
-  return { update, clear };
+  return { update, clear, replay };
 }

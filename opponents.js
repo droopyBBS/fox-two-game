@@ -62,6 +62,14 @@ export function createOpponents(world, base) {
       const told = goal.step(dt, { me: { north: s[N], east: s[E] }, gone: options.gone, quiet: !!said });
       return { note: said ?? told, broke: a.broke ?? b.broke, destroyed: a.destroyed || b.destroyed };
     },
+    // Everything that fights you, as it is now, for the crash replay; null on a flight with nothing.
+    snapshot() {
+      const one = fight.snapshot();
+      if (one) return one;
+      const all = area.snapshot();
+      return all && { ...all, missiles: [...all.missiles, ...ground.flying()], ground: ground.gotBy() };
+    },
+    groundReplay: ground.replay,
     warning: () => fight.warning() || area.warning() || ground.warning(),
     draw(dt, aircraft) { fight.draw(dt, aircraft); ground.draw(dt); area.draw(dt, aircraft, ground); },
     pose(t) { fight.pose(t); area.pose(t); },
@@ -69,5 +77,8 @@ export function createOpponents(world, base) {
     over() { fight.over(); goal.over(); },
     takeResult: () => fight.takeResult() ?? goal.takeResult(),
     area: area.jets,
+    // Every cannon and every set of chaff and flares against you, for the crash replay's recording.
+    guns: [fight.gun, ...area.jets.jets.map((j) => j.gun)],
+    decoys: [fight.decoys, ...area.jets.jets.map((j) => j.counter.items())],
   };
 }

@@ -57,6 +57,7 @@ export function createFlightData({ controls, flight, startup, canopy }) {
     r.jfs = startup.state.jfs;
     r.lit = startup.running();
     r.crash = flight.crashPhase();
+    r.replay = flight.replaySound(paused); // what a crash replay is to sound like now, or null
     if (r.crash) { // the engine is wrecked and the wind has stopped
       r.power = r.knots = r.spool = 0;
       r.jfs = r.lit = r.speedBrake = r.gearMoving = r.canopyMoving = r.canopyArrived = false;

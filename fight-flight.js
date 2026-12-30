@@ -26,14 +26,16 @@ import { enemyKind } from './sim/enemy-kind.js';
 import { ENEMY_JETS } from './config/enemy-jets.js';
 import { GUN } from './config/gun.js';
 import { ENEMY_LOOKS } from './world/enemy-look.js';
+import { liveLayer } from './world/live-layer.js';
 
 export function createFightFlight(world) {
   const bandit = createBandit();
   const mine = createDamage();
-  const views = { f16: createBanditView(world) }; // one for each kind of enemy jet, built when first met
+  const live = liveLayer(world); // out of sight during the crash replay
+  const views = { f16: createBanditView(live) }; // one for each kind of enemy jet, built when first met
   let view = views.f16, kit = ENEMY_JETS.f16; // kit: the jet the enemy flies (config/enemy-jets.js)
-  const tracers = createShotEffects(world);
-  const missileView = createMissileView(world);
+  const tracers = createShotEffects(live);
+  const missileView = createMissileView(live);
   const counter = createCountermeasureFlight(world); // the enemy's chaff and flares
   const radar = createFightRadar(); // the enemy's, and what your warning scope shows of it
   const bursts = [], hits = []; // since the last frame was drawn
@@ -67,6 +69,8 @@ export function createFightFlight(world) {
     sky.use(null);
     kills.use(null);
     view.clear();
+    gun.reset(); // nothing of it left to be recorded on the next flight
+    counter.reset();
     tracers.clear();
     missileView.clear();
     bursts.length = hits.length = 0;
@@ -74,6 +78,8 @@ export function createFightFlight(world) {
 
   return {
     is: isFight,
+    gun,
+    decoys: counter.items(),
     lend: (start) => (isFight(start) ? FIGHT.starts[start].lend ?? FIGHT.lend : null),
     // Puts both jets in their places. Called before reset().
     place(aircraft, start) { placeFight(aircraft, bandit.aircraft, start); },
@@ -91,7 +97,7 @@ export function createFightFlight(world) {
       where = start;
       // Only the radar fight has a choice of enemy jet; the dogfights are against an F-16.
       kit = FIGHT.starts[start].radarMissiles ? enemyKind.get() : ENEMY_JETS.f16;
-      view = views[kit.id] ??= createBanditView(world, ENEMY_LOOKS[kit.id]());
+      view = views[kit.id] ??= createBanditView(live, ENEMY_LOOKS[kit.id]());
       radar.start(start, kit);
       bandit.reset();
       bandit.arm(kit.gun);
@@ -175,6 +181,12 @@ export function createFightFlight(world) {
       if (outcome === 'YOU WON' && !due && !gone && (wait -= dt) <= 0) due = true;
       return out;
     },
+    // For the crash replay's recording (sim/replay-others.js), or null out of a fight.
+    snapshot() {
+      if (!where) return null;
+      const jet = { id: 0, look: kit.id, state: bandit.aircraft.state, alive: alive(), burner: bandit.burner(), firing, stage: bandit.damage.stage(), gear: 0 };
+      return { jets: [jet], missiles: missiles.flying(), stage: mine.stage(), hits: you.hits(), struckBy: you.struckBy(), shooter: 0, fight: true };
+    },
     // For the warning sound: one of the enemy's missiles is closing on you.
     warning: () => !!where && !!you.body() && closingOn(missiles.flying(), you.body()),
     // You are out of it: crashed or ejected.
@@ -182,7 +194,7 @@ export function createFightFlight(world) {
     // Once a frame.
     draw(dt, aircraft) {
       if (where) {
-        view.update(dt, { state: bandit.aircraft.state, alive: alive(), burner: bandit.burner(), firing, stage: bandit.damage.stage() }, { state: aircraft.state, stage: mine.stage() });
+        view.update(dt, { state: bandit.aircraft.state, alive: alive(), burner: bandit.burner(), firing, stage: bandit.damage.stage() }, aircraft && { state: aircraft.state, stage: mine.stage() });
         tracers.update(dt, gun.bullets(), { hits });
         hits.length = 0;
         missileView.update(dt, missiles.flying(), bursts);

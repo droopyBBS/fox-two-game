@@ -54,16 +54,21 @@ export function createTraffic() {
   });
   let seconds = 0;
 
+  // Puts jet i where it is this many seconds on, or out of sight. The crash replay uses it too.
+  function place(i, when, shown) {
+    const jet = jets[i], at = circling(i, when);
+    jet.visible = shown;
+    jet.position.set(at.east, at.altitude, -at.north);
+    jet.rotation.set(0, -at.heading, -BANK); // right wing down, into the turn
+  }
+  group.userData.jets = jets;
+  group.userData.place = place;
+
   // dt: seconds since the last frame. Not called while the game is paused.
   function update(dt) {
     seconds += dt;
     clock.seconds = seconds;
-    jets.forEach((jet, i) => {
-      const at = circling(i, seconds);
-      jet.visible = !sky.fighting() && !kills.isDown(i, seconds); // shot down: gone until it respawns
-      jet.position.set(at.east, at.altitude, -at.north);
-      jet.rotation.set(0, -at.heading, -BANK); // right wing down, into the turn
-    });
+    jets.forEach((_, i) => place(i, seconds, !sky.fighting() && !kills.isDown(i, seconds))); // shot down: gone until it respawns
   }
   // The tanker, for the radar only. It comes after the jets, so its number is one no weapon takes
   // (they all stop at sky.count()), and it keeps its place in the list when there is none.

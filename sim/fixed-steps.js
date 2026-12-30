@@ -10,7 +10,5 @@ export function createFixedSteps(step) {
     },
     // For drawing: how far from the step before to the last one.
     share: () => over / step,
-    // A time ago measured from now, as measured from the last step (0 stays 0).
-    behind: (lag) => (lag ? Math.max(0, lag - over) : 0),
   };
 }

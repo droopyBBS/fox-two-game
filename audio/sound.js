@@ -18,6 +18,7 @@ import { createCountermeasureSound } from './countermeasure-sound.js';
 import { createRwrSound } from './rwr-sound.js';
 import { createHearing } from './hearing.js';
 import { createRefuelSound } from './refuel-sound.js';
+import { createReplaySound } from './replay-sound.js';
 import { CM } from '../config/countermeasures.js';
 
 const V = AUDIO.volume;
@@ -59,10 +60,13 @@ export function createSound() {
   }
 
   function build() {
-    const master = context.createGain();
-    master.gain.value = V.master * volume;
+    const volumeNode = context.createGain();
+    volumeNode.gain.value = V.master * volume;
     hearing = createHearing(context);
-    master.connect(hearing.input);
+    volumeNode.connect(hearing.input);
+    // Everything of the live flight, the radio too, goes through this, and is shut off in a crash replay.
+    const master = context.createGain();
+    master.connect(volumeNode);
     // Everything from outside the cockpit passes through the canopy. Warnings do not.
     const outside = context.createBiquadFilter();
     outside.type = 'lowpass';
@@ -87,6 +91,8 @@ export function createSound() {
       rwr: createRwrSound(context, master, V.rwr), // a warning: in your headset, not through the canopy
       refuel: createRefuelSound(context, master, noiseSource, V.refuel), // knocks through the airframe
       master,
+      volume: volumeNode,
+      replay: createReplaySound(context, volumeNode),
       engine: createEngineSound(context, master, noiseSource, V.engine, V.afterburner),
       wind: channel(noiseSource(), 'bandpass', 900, master), // the air over the canopy, not muffled with the rest
     };
@@ -120,12 +126,16 @@ export function createSound() {
     oscillator.stop(start + length + 0.02);
   }
 
-  // data: { power 0..100, knots, speedBrake, gearMoving, gearLocked, canopyMoving, canopyArrived, canopyOpen 0..1, stall, pullUp }.
+  // data: { replay (a crash replay's sounds, or nothing), power 0..100, knots, speedBrake, gearMoving, gearLocked, canopyMoving, canopyArrived, canopyOpen 0..1, stall, pullUp }.
   // vision: what G is doing to the pilot (sim/g-load.js), or null. Call every frame.
   function update(data, vision) {
     if (!parts || context.state !== 'running') return;
     const now = context.currentTime;
     const set = (param, value, time = 0.08) => param.setTargetAtTime(value, now, time);
+
+    // In a crash replay only its own sounds are heard (replay-sound.js).
+    set(parts.master.gain, data.replay ? 0 : 1, 0.04);
+    parts.replay.update(data.replay ?? null);
 
     const open = data.canopyOpen ?? 0;
     // The starter's whine; with the canopy open the running engine keeps it up after the starter drops out.
@@ -183,7 +193,7 @@ export function createSound() {
 
   function setVolume(value) {
     volume = Math.round(clamp(value, 0, 1.5) * 10) / 10;
-    if (parts) parts.master.gain.value = V.master * volume;
+    if (parts) parts.volume.gain.value = V.master * volume;
     try { localStorage.setItem('volume', String(volume)); } catch { /* not saved */ }
   }
 

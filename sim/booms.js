@@ -7,6 +7,9 @@ import { heightAt, inSea } from './terrain.js';
 // The share of an explosion's loudness left after this many metres.
 export const loudnessAt = (metres) => Math.max(BOOM.quietest, BOOM.near / (BOOM.near + metres));
 
+// At the sea's surface; not up in the air over it, nor on a carrier's deck.
+export const onWater = (at) => at[2] < 2 && inSea(at[0], at[1]) && heightAt(at[0], at[1]) < 1;
+
 export function createBooms() {
   const coming = []; // { due, level, water }
 
@@ -18,8 +21,7 @@ export function createBooms() {
       coming.push({
         due: seconds + Math.min(longest, far / BOOM.speedOfSound),
         level: loud * loudnessAt(far),
-        // At the sea's surface; not up in the air over it, nor on a carrier's deck.
-        water: at[2] < 2 && inSea(at[0], at[1]) && heightAt(at[0], at[1]) < 1,
+        water: onWater(at),
       });
     },
     // The loudest boom that has arrived since the last call, { level, water }, or null.

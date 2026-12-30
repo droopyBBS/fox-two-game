@@ -39,6 +39,9 @@ export function createCommands({ renderer, menu, flight, sound, outside, switche
       menu.toggle();
     }
     else if (menu.isOpen() || menu.onTitle()) menu.key(code); // not R during the opening
+    else if (code === 'Enter' && flight.crashed()) flight.skipReplay(); // the replay's Skip and Done
+    else if (code === 'KeyV' && flight.replaying()) flight.cycleView(); // what the replay follows
+    else if (flight.replayKey?.(code)) return; // pause, rewind and slow motion (config/crash.js)
     else if (code === 'KeyR') flight.restart();
     else if (code === 'KeyI') switches.ask();
     else if (ARMING.keys[code] && F16.armSwitches) switches.press(ARMING.keys[code]); // MASTER ARM and LASER ARM (F-16)

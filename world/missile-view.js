@@ -2,40 +2,14 @@
 // and a flash where one bursts. Sits in the world group, so it slides with the ground.
 import * as THREE from 'three';
 import { MISSILES } from '../config/missile.js';
-import { buildMissile } from './missile-model.js';
 import { createBillboards } from './billboards.js';
-import { PLUME_MATERIAL, plumeGeometry } from './missile-plume.js';
+import { createMissileBody, drawMotorGlow, drawPuff, isLit } from './missile-look.js';
 
 const BODIES = 8, BLASTS = 6, FLASHES = 12;
 const S = MISSILES.smoke, GLOW = MISSILES.glow;
-const RAD = Math.PI / 180;
 
 export function createMissileView(world) {
-  const flameMaterial = new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
-  const F = MISSILES.flame;
-  const flameShape = new THREE.ConeGeometry(F.width, F.length, 10).rotateX(Math.PI / 2).translate(0, 0, F.length / 2); // base at the nozzle, tip behind
-  const plumes = {}; // the flames of the missiles with their own (config `plume`)
-  for (const [type, m] of Object.entries(MISSILES)) if (m.plume) plumes[type] = plumeGeometry(m.plume.flame);
-  // Each slot holds one model of each kind and shows the one that is flying.
-  const bodies = Array.from({ length: BODIES }, () => {
-    const mesh = new THREE.Group();
-    const models = {};
-    for (const type of ['aim9', 'aim120', 'r73', 'r27r', 'r27et', 'osa', 'igla']) {
-      models[type] = buildMissile(type);
-      models[type].visible = false;
-      mesh.add(models[type]);
-    }
-    const flame = new THREE.Mesh(flameShape, flameMaterial);
-    const core = new THREE.Mesh(flameShape, new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
-    core.scale.set(0.45, 0.45, 0.6);
-    const plume = new THREE.Mesh(plumes.aim9, PLUME_MATERIAL);
-    plume.renderOrder = 6; // over its own smoke
-    mesh.add(flame, core, plume);
-    mesh.visible = false;
-    mesh.frustumCulled = false;
-    world.add(mesh);
-    return { mesh, models, flame, core, plume };
-  });
+  const bodies = Array.from({ length: BODIES }, () => createMissileBody(world));
 
   const smoke = createBillboards({ most: S.most });
   const glow = createBillboards({ most: BODIES * 2 + FLASHES, additive: true, lumpy: false, minAngle: GLOW.minAngle });
@@ -52,8 +26,7 @@ export function createMissileView(world) {
     return { mesh, age: 99 };
   });
 
-  const dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(), tip = new THREE.Quaternion();
-  const still = new THREE.Vector3(0, 0, 1), spot = new THREE.Vector3();
+  const dir = new THREE.Vector3();
 
   // look: a missile's `plume`, or nothing for the plain smoke.
   function puff(x, y, z, hot, look = S) {
@@ -72,36 +45,10 @@ export function createMissileView(world) {
       const m = flying[i];
       b.mesh.visible = !!m;
       if (!m) return;
-      const drop = MISSILES[m.type].drop ?? MISSILES.drop;
-      const lit = m.age > drop && m.age - drop < MISSILES[m.type].burn;
-      const length = MISSILES[m.type].length;
-      b.mesh.position.set(m.e, m.u, -m.n);
+      b.pose(m);
+      const lit = isLit(m), length = MISSILES[m.type].length, own = MISSILES[m.type].plume;
       dir.set(m.ve, m.vu, -m.vn);
-      if (dir.lengthSq() > 1) {
-        dir.normalize();
-        b.mesh.quaternion.setFromUnitVectors(still, dir.clone().negate()); // +z trails behind
-        // Falling off the rail, the nose tips down until the motor lights.
-        const tipped = Math.min(1, m.age / drop) * MISSILES.dropPitch * RAD;
-        if (drop > 0.5 && m.age < drop + 0.4) { // a rail-launched one does not tip
-          axis.crossVectors(dir, up);
-          if (axis.lengthSq() > 1e-6) {
-            tip.setFromAxisAngle(axis.normalize(), -tipped * (m.age < drop ? 1 : 1 - (m.age - drop) / 0.4));
-            b.mesh.quaternion.premultiply(tip);
-          }
-        }
-      }
-      for (const [type, model] of Object.entries(b.models)) model.visible = type === m.type;
-      const own = MISSILES[m.type].plume;
-      b.flame.position.z = b.core.position.z = length / 2 - 0.05;
-      b.plume.position.z = length / 2 - 0.03;
-      const flicker = 0.85 + Math.random() * 0.3;
-      b.flame.visible = b.core.visible = lit && !own;
-      b.flame.scale.set(flicker, flicker, flicker * (0.85 + 0.3 * Math.random()));
-      b.plume.visible = lit && !!own;
-      if (own) {
-        b.plume.geometry = plumes[m.type];
-        b.plume.scale.set(0.92 + 0.16 * Math.random(), 0.92 + 0.16 * Math.random(), flicker);
-      }
+      if (dir.lengthSq() > 1) dir.normalize();
       let track = tracks.get(m);
       if (!track) { track = { x: m.e, y: m.u, z: -m.n, lit: false }; tracks.set(m, track); }
       if (lit && !track.lit) { // the motor lights: a bright burst of fire and smoke
@@ -136,27 +83,12 @@ export function createMissileView(world) {
     puffs.length = kept;
     for (const p of puffs) {
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      const t = p.age / S.life;
-      const look = p.look, from = (look.size ?? look.smoke)[0], to = (look.size ?? look.smoke)[1];
-      const size = from + (to - from) * Math.sqrt(t) * p.grow;
-      const heat = p.hot ? Math.max(0, 1 - p.age * 3) : 0; // a puff from the lighting glows orange at first
-      const fade = Math.min(1, p.age * (look === S ? 10 : 60)) * (1 - t) ** 1.5; // the newer smoke starts at the flame
-      const [r, g, b] = look.colour, k = p.shade;
-      smoke.add(p.x, p.y, p.z, size, r * k + heat * 0.08, g * k - heat * 0.12, b * k - heat * 0.35, look.opacity * fade);
+      drawPuff(smoke, p, p.x, p.y, p.z, p.age);
     }
     smoke.end();
 
     glow.begin();
-    flying.forEach((m, i) => {
-      const drop = MISSILES[m.type].drop ?? MISSILES.drop;
-      if (!(m.age > drop && m.age - drop < MISSILES[m.type].burn)) return;
-      const own = MISSILES[m.type].plume;
-      const back = MISSILES[m.type].length / 2 + 0.3, v = Math.hypot(m.vn, m.ve, m.vu) || 1;
-      spot.set(m.e - (m.ve / v) * back, m.u - (m.vu / v) * back, -m.n + (m.vn / v) * back);
-      // The newer, smaller glow sits on the nozzle as drawn, which tips as the missile drops away.
-      if (own && bodies[i]) spot.set(0, 0, back).applyQuaternion(bodies[i].mesh.quaternion).add(bodies[i].mesh.position);
-      glow.add(spot.x, spot.y, spot.z, own?.glow ?? GLOW.size, ...GLOW.colour, own ? 0.75 : 0.95);
-    });
+    flying.forEach((m, i) => drawMotorGlow(glow, m, bodies[i]));
     for (let i = flashes.length - 1; i >= 0; i--) {
       const f = flashes[i];
       f.age += dt;

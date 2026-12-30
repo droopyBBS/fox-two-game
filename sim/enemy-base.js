@@ -29,6 +29,7 @@ let solids = [], solidFor = '';
 export const enemyBase = {
   // Shelter i (the order of ENEMY_BASE.hangars) is destroyed.
   hangarDown: (i) => shelters[i].health <= 0,
+  hangarId: (i) => shelters[i].id, // its number in sim/ground-targets.js, for the crash replay
   runwayDown: enemyRunway.down,
   defences: () => guns.map((t) => ({
     id: t.id, kind: t.kind, north: t.north, east: t.east, up: t.base + t.size.height / 2, down: t.health <= 0,
