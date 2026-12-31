@@ -8,6 +8,7 @@ import { A10 } from '../config/a10-model.js';
 import { buildA10Exterior } from './exterior.js';
 import { createA10Windscreen, createA10Hood } from './canopy.js';
 import { createA10Pod } from './pod.js';
+import { createA10Stencils } from './stencils.js';
 
 export function buildA10Jet() {
   const solids = createSolids();
@@ -21,6 +22,6 @@ export function buildA10Jet() {
   addPilotBust(solids);
   const jet = new THREE.Group();
   jet.add(solids.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
-    windscreen, createA10Hood().group, createA10Pod());
+    windscreen, createA10Hood().group, createA10Pod(), createA10Stencils());
   return jet;
 }

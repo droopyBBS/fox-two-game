@@ -18,10 +18,11 @@ import { createA10Stick, createA10Throttle, createA10GearLever, createA10CanopyL
 import { createA10Switches } from './switches.js';
 import { buildA10Panel } from './front-panel.js';
 import { buildA10Consoles } from './consoles.js';
-import { buildA10HudFrame, addA10Mirrors, createA10HudTint } from './hud-frame.js';
+import { buildA10HudFrame, createA10HudTint } from './hud-frame.js';
 import { createA10Instruments } from './instruments.js';
 import { createA10Displays } from './mfcd.js';
 import { createA10Pod } from './pod.js';
+import { createA10Stencils } from './stencils.js';
 import { createA10Rwr } from './rwr-scope.js';
 import { createA10RefuelDoor } from './refuel-door.js';
 import { createA10RefuelLights } from './refuel-lights.js';
@@ -40,7 +41,6 @@ export function createA10Cockpit() {
   buildA10Panel(inside, decals);
   buildA10Consoles(inside, decals);
   buildA10HudFrame(inside, decals);
-  addA10Mirrors(inside);
 
   // Each wing is its own mesh, so it can come off (world/wing-debris.js).
   const wingSolids = { left: createSolids(), right: createSolids() };
@@ -52,7 +52,7 @@ export function createA10Cockpit() {
   const wings = { left: wingSolids.left.mesh(paint), right: wingSolids.right.mesh(paint) };
   const moving = createA10Surfaces(movers, wings, paint); // flaps and ailerons ride on their wings
   const hood = createA10Hood();
-  cockpit.add(inside.mesh(), decals.mesh(), createA10HudTint(), outside.mesh(paint), wings.left, wings.right, windscreen, moving.group, hood.group);
+  cockpit.add(inside.mesh(), decals.mesh(), createA10HudTint(), outside.mesh(paint), wings.left, wings.right, windscreen, moving.group, hood.group, createA10Stencils());
 
   const { stickPivot, stickGrip } = createA10Stick();
   const { lever, throttleGrip, housing } = createA10Throttle();

@@ -1,6 +1,6 @@
 // What moves on the A-10's instruments: every needle (one instanced mesh, one draw call), the
 // attitude ball and its standby, the compass card, the standby compass and the angle-of-attack
-// lamps on the canopy bow. Readings only; the faces are painted by dials.js.
+// lamps beside the HUD. Readings only; the faces are painted by dials.js.
 import * as THREE from 'three';
 import { PANEL, GAUGES, ENGINE, BOW, ON_SPEED } from '../config/a10-layout.js';
 import { runwayCue } from '../ui/runway-cue.js';
@@ -59,7 +59,7 @@ export function createA10Instruments() {
   needle('fuelL', GAUGES.fuel);
   needle('fuelR', GAUGES.fuel, 0.62);
   ENGINE.names.forEach((row, i) => row.forEach((name, j) => needle(name, [ENGINE.columns[j], ENGINE.rows[i], ENGINE.radius])));
-  list.push(['g', BOW.gMeter[0], BOW.gMeter[1], BOW.gMeter[2] + 0.014, 0.022]);
+  list.push(['g', BOW.gMeter[0], BOW.gMeter[1], BOW.gMeter[2] + BOW.box[2] / 2 + 0.0025, BOW.dial * 0.82]);
   const needles = new THREE.InstancedMesh(blade, new THREE.MeshBasicMaterial({ color: 0xf2f3f0, side: THREE.DoubleSide }), list.length);
   needles.frustumCulled = false;
   group.add(needles);
@@ -119,9 +119,9 @@ export function createA10Instruments() {
     group.add(part);
   }
 
-  // Standby compass: a window showing the heading in tens, on the right of the bow.
-  const compass = canvasFace(0.05, 0.022, 160, 72);
-  compass.mesh.position.set(BOW.compass[0], BOW.compass[1], BOW.compass[2] + 0.012);
+  // Standby compass: a window showing the heading in tens, in the box right of the HUD.
+  const compass = canvasFace(0.044, 0.02, 160, 72);
+  compass.mesh.position.set(BOW.compass[0], BOW.compass[1], BOW.compass[2] + BOW.box[2] / 2 + 0.001);
   group.add(compass.mesh);
   let shown = null;
 
@@ -130,7 +130,7 @@ export function createA10Instruments() {
   const lamps = lampColours.map((colour, i) => {
     const shape = i === 1 ? new THREE.TorusGeometry(0.0055, 0.0016, 6, 16) : new THREE.CircleGeometry(0.0065, 3, i ? Math.PI / 2 : -Math.PI / 2);
     const lamp = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: 0x151515 }));
-    lamp.position.set(BOW.indexer[0], BOW.indexer[1] + (1 - i) * 0.015, BOW.indexer[2] + 0.011);
+    lamp.position.set(BOW.indexer[0], BOW.indexer[1] + (1 - i) * 0.015, BOW.indexer[2] + 0.0118);
     group.add(lamp);
     return lamp;
   });

@@ -1,5 +1,5 @@
 // The A-10's three refuelling lights, READY, LATCHED and DISCONNECT (top to bottom, green letters),
-// in a hood under the standby compass on the right of the canopy bow. What they show comes from
+// in a hood under the standby compass on the right of the HUD. What they show comes from
 // sim/refuel-state.js.
 import * as THREE from 'three';
 import { REFUEL_LIGHTS } from '../config/a10-layout.js';

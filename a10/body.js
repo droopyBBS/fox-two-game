@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { block, cylinder } from '../cockpit/parts.js';
 import { A10 } from '../config/a10-model.js';
+import { A10_CANOPY } from '../config/a10-canopy.js';
 import { ring, skin, rod, between } from './shapes.js';
 
 const P = A10.paint;
@@ -59,8 +60,10 @@ function details(solids) {
     for (let i = 0; i < points.length - 1; i += 2) rod(solids, points[i], points[Math.min(points.length - 1, i + 2)], 0.006, P.line, 4);
   }
   for (const side of [-1, 1]) {
-    // The canopy's sill, and the boarding ladder's door on the left.
-    const { front, back, half } = A10.opening;
+    // The canopy's sill, from the foot of the windscreen's arch back (ahead of it the windscreen has
+    // its own sill and skirt), and the boarding ladder's door on the left.
+    const { back, half } = A10.opening;
+    const front = A10_CANOPY.screen.arch.base;
     rod(solids, [side * half, -0.355, front], [side * half, -0.355, back], 0.035, P.top);
     rod(solids, [side * half * 0.98, -0.34, front], [side * half * 0.98, -0.34, back], 0.014, P.inside);
     // National marking on the fuselage.

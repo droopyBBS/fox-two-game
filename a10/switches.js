@@ -1,7 +1,7 @@
 // The A-10's working switches, knobs and lights, at the positions in the current layout (SWITCHES,
 // read when the cockpit is built). The start list is the F-16's for now (TODO item 52).
 import * as THREE from 'three';
-import { SWITCHES } from '../config/switches.js';
+import { SWITCHES, INDICATORS } from '../config/switches.js';
 import { TOP, PANEL } from '../config/a10-layout.js';
 import { createSolids, block, cylinder } from '../cockpit/parts.js';
 import { canvasFace, words } from './labels.js';
@@ -70,14 +70,19 @@ export function createA10Switches() {
   });
 
   const G = '#38e060', A = '#ffb020', R = '#ff3b30';
+  // Each lamp lies where its touch point is (the layout), so the two cannot drift apart.
+  const light = (id, label, colour, width, height, dx = 0, dz = 0) => {
+    const [x, , z] = INDICATORS.find((item) => item.id === id).at;
+    return lamp(label, colour, width, height, x + dx, z + dz);
+  };
   const lamps = {
-    flcs: ['A', 'B', 'C', 'D'].map((n, i) => lamp(n, G, 0.015, 0.014, -0.272 + i * 0.018, -0.2)),
-    jfsRun: [lamp('JFS RUN', G, 0.046, 0.018, -0.245, -0.255)],
-    mainGen: [lamp('MAIN GEN', G, 0.05, 0.018, 0.36, -0.29)],
-    epuGen: [lamp('EPU GEN', A, 0.05, 0.014, 0.43, -0.2975)],
-    epuPmg: [lamp('EPU PMG', A, 0.05, 0.014, 0.43, -0.2825)],
-    engine: [lamp('ENGINE', R, 0.04, 0.02, 0.24, -0.43)],
-    sec: [lamp('SEC', A, 0.04, 0.02, 0.24, -0.37)],
+    flcs: ['A', 'B', 'C', 'D'].map((n, i) => light('flcsLights', n, G, 0.015, 0.014, (i - 1.5) * 0.018)),
+    jfsRun: [light('jfsRun', 'JFS RUN', G, 0.046, 0.018)],
+    mainGen: [light('mainGen', 'MAIN GEN', G, 0.05, 0.018)],
+    epuGen: [light('epu', 'EPU GEN', A, 0.05, 0.014, 0, -0.0075)],
+    epuPmg: [light('epu', 'EPU PMG', A, 0.05, 0.014, 0, 0.0075)],
+    engine: [light('engine', 'ENGINE', R, 0.0315, 0.0113)], // one cell each of the caution panel
+    sec: [light('sec', 'SEC', A, 0.0315, 0.0113)],
   };
   for (const one of Object.values(lamps).flat()) group.add(one.mesh);
 
