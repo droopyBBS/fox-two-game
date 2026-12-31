@@ -4,13 +4,16 @@ import * as THREE from 'three';
 import { block, cylinder } from '../cockpit/parts.js';
 import { A10 } from '../config/a10-model.js';
 import { A10_CANOPY } from '../config/a10-canopy.js';
-import { ring, skin, rod, between } from './shapes.js';
+import { ring, skin, rod, between, topY, openHalf } from './shapes.js';
 
 const P = A10.paint;
 
 function hull(solids) {
-  const { front, back, half } = A10.opening;
-  const rows = A10.body.map((r) => ring(r, r[0] >= front && r[0] <= back ? half : 0));
+  const { front, back } = A10.opening;
+  // The given sections, one at each end of the opening, and the closed ones just outside it.
+  const extra = [front - 0.01, front, back, back + 0.01].filter((z) => !A10.body.some((r) => r[0] === z));
+  const sections = [...A10.body, ...extra.map((z) => between(A10.body, z))].sort((a, b) => a[0] - b[0]);
+  const rows = sections.map((r) => ring(r, openHalf(A10.opening, r[0])));
   const n = rows[0].length - 1;
   // Bands of paint round the body: darker on top, lighter underneath.
   for (const [from, to, colour] of [[0, 0.2, P.top], [0.2, 0.38, P.side], [0.38, 0.62, P.belly], [0.62, 0.8, P.side], [0.8, 1, P.top]]) {
@@ -22,6 +25,19 @@ function hull(solids) {
   cap.rotateX(-Math.PI / 2);
   cap.scale(w, (top - bottom) / 2, 0.14);
   solids.add(cap, P.nose, [0, (top + bottom) / 2, z]);
+}
+
+// Behind the pilot the shoulders stand above the sill: their edge, and the black lining under it.
+function shoulders(solids) {
+  const { back, half } = A10.opening;
+  for (const s of [-1, 1]) {
+    const edge = [0.4, 0.68, 0.95, 1.25, back].map((z) => {
+      const x = openHalf(A10.opening, z);
+      return [s * x, topY(between(A10.body, z), x), z];
+    });
+    solids.add(skin(edge.map(([x, y, z]) => [[x - s * 0.002, y, z], [s * (half - 0.004), -0.36, z]])), P.inside);
+    for (let i = 1; i < edge.length; i++) rod(solids, edge[i - 1], edge[i], 0.007, P.side, 5);
+  }
 }
 
 // The black canopy shape painted on the belly, to fool anyone below about which way up it is.
@@ -76,6 +92,7 @@ function details(solids) {
 
 export function buildA10Body(solids) {
   hull(solids);
+  shoulders(solids);
   falseCanopy(solids);
   gun(solids);
   details(solids);

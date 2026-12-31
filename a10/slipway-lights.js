@@ -10,15 +10,12 @@ import { airRefuel } from '../sim/refuel-state.js';
 import { createSolids, block } from '../cockpit/parts.js';
 import { timeOfDay } from '../world/daylight.js';
 import { darkness } from '../world/tanker-lights.js';
-import { between } from './shapes.js';
+import { between, topY } from './shapes.js';
 
 const L = A10.rcvrLight;
 
 // The height of the fuselage's upper skin at x, z.
-function skinY(x, z) {
-  const [, half, top, bottom, n] = between(A10.body, z);
-  return (top + bottom) / 2 + (1 - Math.min(1, Math.abs(x) / half) ** n) ** (1 / n) * (top - bottom) / 2;
-}
+const skinY = (x, z) => topY(between(A10.body, z), x);
 
 // A grid of rows x columns points, each with how brightly it is lit, as one mesh that only adds light.
 function wash(rows, columns, point) {

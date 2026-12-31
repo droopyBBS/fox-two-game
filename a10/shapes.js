@@ -1,21 +1,11 @@
-// Small shape tools for the A-10's outside: a fuselage ring, a lathe along z, a rod, and a list of
+// Small shape tools for the A-10's outside: a fuselage ring (hull-shape.js), a lathe along z, a rod, and a list of
 // rows read between the given ones. Geometry only.
 import * as THREE from 'three';
 import { skin } from '../cockpit/exterior-shapes.js';
 
 export { skin };
 
-const pow = (v, n) => Math.sign(v) * Math.abs(v) ** (2 / n);
-
-// A ring round a fuselage section: [x, y, z] points from the right edge of the top gap, down the
-// right side, under the belly and up the left side. gap: half width left open at the top.
-export function ring([z, half, top, bottom, n], gap, sides = 28) {
-  const a0 = Math.asin(Math.min(1, (gap / half) ** (n / 2)));
-  return Array.from({ length: sides + 1 }, (_, i) => {
-    const a = a0 + (Math.PI * 2 - 2 * a0) * (i / sides);
-    return [pow(Math.sin(a), n) * half, (top + bottom) / 2 + pow(Math.cos(a), n) * (top - bottom) / 2, z];
-  });
-}
+export { ring, topY, openHalf } from './hull-shape.js';
 
 // A round body along z at [x, y]: rows of [z, radius].
 export function lathe(rows, x, y, sides = 24) {

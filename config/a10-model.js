@@ -10,8 +10,9 @@ export const A10 = {
     white: 0xd8dbde, red: 0xa8261c, green: 0x1f8a4c, roundel: 0x565e67,
   },
 
-  // The hole in the top of the fuselage for the canopy: front, back, half width.
-  opening: { front: -1.3, back: 1.55, half: 0.47 },
+  // The hole in the top of the fuselage for the canopy: front, back, half width. From `taper` aft it
+  // narrows to backHalf, following the glass in.
+  opening: { front: -1.3, back: 1.55, half: 0.47, taper: 0.85, backHalf: 0.42 },
 
   // The fuel receptacle's slipway on top of the nose: z of its middle, its length and width.
   slipway: { z: -1.95, length: 0.32, width: 0.14, swing: 0.3, seconds: 1.5 }, // swing: radians the door's front drops
@@ -25,15 +26,17 @@ export const A10 = {
     pool: { width: 0.7, length: 0.8, reach: 0.17, power: 0.13 }, // the lit patch of nose
     flood: { z: 3.2, reach: 6, wrap: 0.35, power: 0.1 },        // z: where it sits on the spine
   },
-  // Fuselage cross-sections: [z, halfWidth, top, bottom, boxiness]. Boxiness 2 is an oval, more is squarer.
+  // Fuselage cross-sections: [z, halfWidth, top, bottom, boxiness, topBoxiness]. Boxiness 2 is an
+  // oval, more is squarer. Beside the canopy the top is very square, so the shoulders come up to the
+  // sill, and behind the pilot the top rises gently into the humped spine.
   body: [
-    [-3.36, 0.2, -1.05, -1.5, 2], [-3.15, 0.38, -0.92, -1.58, 2.2], [-2.6, 0.55, -0.74, -1.66, 2.4],
-    [-1.9, 0.64, -0.52, -1.72, 2.6], [-1.31, 0.67, -0.38, -1.75, 2.7], [-1.3, 0.67, -0.35, -1.75, 2.7],
-    [0, 0.69, -0.33, -1.78, 2.8], [1.55, 0.69, -0.33, -1.8, 2.8],
-    [1.56, 0.69, 0.06, -1.8, 2.3], [2.4, 0.68, -0.05, -1.82, 2.4], [3.4, 0.68, -0.22, -1.88, 2.6],
-    [5.0, 0.67, -0.3, -1.9, 2.6], [6.4, 0.6, -0.31, -1.86, 2.5], [7.8, 0.47, -0.55, -1.82, 2.3],
-    [9.4, 0.36, -0.95, -1.8, 2.2], [11.0, 0.3, -1.12, -1.76, 2.2], [12.2, 0.24, -1.2, -1.68, 2.2],
-    [12.85, 0.08, -1.36, -1.52, 2],
+    [-3.36, 0.2, -1.05, -1.5, 2, 2], [-3.15, 0.38, -0.92, -1.58, 2.2, 2.2], [-2.6, 0.55, -0.74, -1.66, 2.4, 2.4],
+    [-1.9, 0.64, -0.52, -1.72, 2.6, 2.6], [-1.46, 0.665, -0.375, -1.745, 2.65, 4], [-1.3, 0.67, -0.335, -1.75, 2.7, 6],
+    [0, 0.69, -0.33, -1.78, 2.8, 6], [0.4, 0.69, -0.325, -1.785, 2.8, 6], [0.95, 0.69, -0.25, -1.79, 2.8, 4.8],
+    [1.55, 0.69, -0.11, -1.8, 2.75, 3.5], [1.97, 0.685, -0.02, -1.81, 2.6, 2.8], [2.4, 0.68, -0.05, -1.82, 2.5, 2.5],
+    [3.4, 0.68, -0.22, -1.88, 2.6, 2.6], [5.0, 0.67, -0.3, -1.9, 2.6, 2.6], [6.4, 0.6, -0.31, -1.86, 2.5, 2.5],
+    [7.8, 0.47, -0.55, -1.82, 2.3, 2.3], [9.4, 0.36, -0.95, -1.8, 2.2, 2.2], [11.0, 0.3, -1.12, -1.76, 2.2, 2.2],
+    [12.2, 0.24, -1.2, -1.68, 2.2, 2.2], [12.85, 0.08, -1.36, -1.52, 2, 2],
   ],
   // The black "false canopy" painted under the nose: [z, half width].
   falseCanopy: [[-2.9, 0.02], [-2.35, 0.2], [-1.6, 0.33], [-0.6, 0.31], [0.2, 0.16], [0.75, 0.02]],

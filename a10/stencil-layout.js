@@ -3,6 +3,7 @@
 // and ESTIMATED. Metres, in the outside's coordinates: z aft, y up BEFORE the outside is lowered.
 import { A10 } from '../config/a10-model.js';
 import { A10_CANOPY as C } from '../config/a10-canopy.js';
+import { ring, topY, openHalf } from './hull-shape.js';
 
 export const STANDOFF = 0.004; // how far the paint floats off the skin
 export const NAMES = { pilot: 'Capt Alex Marlow', chief: 'SSgt Jordan Pike' }; // invented people
@@ -38,18 +39,8 @@ export const SCREWS = {
   ],
 };
 
-const pow = (v, n) => Math.sign(v) * Math.abs(v) ** (2 / n);
-
-// The right half of a fuselage section, top to bottom, point for point as a10/shapes.js ring draws it.
-function half([z, w, top, bottom, n]) {
-  const { front, back, half: open } = A10.opening;
-  const gap = z >= front && z <= back ? open : 0;
-  const a0 = Math.asin(Math.min(1, (gap / w) ** (n / 2)));
-  return Array.from({ length: 15 }, (_, i) => {
-    const a = a0 + (Math.PI * 2 - 2 * a0) * (i / 28);
-    return [pow(Math.sin(a), n) * w, (top + bottom) / 2 + pow(Math.cos(a), n) * (top - bottom) / 2];
-  });
-}
+// The right half of a fuselage section, top to bottom, point for point as body.js draws it.
+const half = (row) => ring(row, openHalf(A10.opening, row[0])).slice(0, 29);
 
 // How far out the hull's flat facets are at (z, y): the mesh body.js builds, not the smooth oval.
 export function hullX(z, y) {
@@ -71,8 +62,7 @@ function skirtX(z, y) {
   const K = C.skirt;
   if (z < A10.opening.front || z > K.back || y > K.top) return null;
   const i = Math.max(0, A10.body.findIndex((r) => r[0] > z) - 1);
-  const [, w, top, bottom, n] = A10.body[i];
-  const foot = (top + bottom) / 2 + (1 - (K.foot / w) ** n) ** (1 / n) * (top - bottom) / 2 - 0.01;
+  const foot = topY(A10.body[i], K.foot) - 0.01;
   return y < foot ? null : K.ledge + (K.foot - K.ledge) * (K.top - y) / (K.top - foot);
 }
 

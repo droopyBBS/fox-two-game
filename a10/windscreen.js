@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { COCKPIT } from '../config/cockpit.js';
 import { A10 } from '../config/a10-model.js';
 import { A10_CANOPY as C } from '../config/a10-canopy.js';
-import { rod, skin, between } from './shapes.js';
+import { rod, skin, between, topY } from './shapes.js';
 import { arch, archPoint, band, rivets, lerp, shift } from './canopy-shape.js';
 import { glassMesh } from './canopy-glass.js';
 import { sillPoint } from './sill-line.js';
@@ -77,11 +77,8 @@ function strips(solids, { inner, outer }) {
   rod(solids, seal[0], seal[seal.length - 1], S.seal, C.amber, 5);
 }
 
-// The height of the fuselage's skin at x out from the middle (the same oval as a10/shapes.js ring).
-function hull(x, z) {
-  const [, half, top, bottom, n] = between(A10.body, z);
-  return (top + bottom) / 2 + (1 - Math.min(1, Math.abs(x) / half) ** n) ** (1 / n) * (top - bottom) / 2;
-}
+// The height of the fuselage's skin at x out from the middle.
+const hull = (x, z) => topY(between(A10.body, z), x);
 
 // The skirt from the sill down to the fuselage, and the deck outside each side pane. Ahead of the
 // canopy opening it narrows to the windscreen's point.
