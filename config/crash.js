@@ -4,6 +4,14 @@ export const CRASH = {
   fire: 0.4,       // the view goes red almost at once, then black
   black: 2,        // seconds of black screen
   fadeIn: 0.5,     // seconds to fade from black into the replay
+  // The right stick swings the replay's camera around and raises or lowers it (sim/replay-orbit.js).
+  orbit: {
+    speed: 60,      // degrees a second with the stick hard over
+    ease: 0.3,      // seconds to reach that, and to stop
+    deadZone: 0.2,  // stick travel that does nothing
+    up: 30,         // degrees it can be raised from its usual place
+    down: 20,       // and lowered (it still stays above the ground)
+  },
   replay: {
     seconds: 20,     // how much flight is replayed (less if the flight was shorter)
     tail: 60,        // after a fatal ejection, the longest the empty jet is followed down, seconds

@@ -16,6 +16,7 @@ import { flyOn } from './sim/replay-tail.js';
 import { createChasePath } from './sim/replay-camera.js';
 import { phaseAt } from './sim/crash-replay.js';
 import { createViewSwitch } from './sim/replay-views.js';
+import { createOrbit } from './sim/replay-orbit.js';
 import { createPlayback } from './sim/replay-playback.js';
 import { STEP } from './sim/flight.js';
 import { heightAt } from './sim/terrain.js';
@@ -40,6 +41,7 @@ export function createCrash(jet, plane, world) {
   let after = 0;      // seconds held at its end
   let followed = [];  // what the camera can follow: { id, label, exists?(t), path }, you first
   const views = createViewSwitch(CRASH.views);
+  const orbit = createOrbit(CRASH.orbit);
   const playback = createPlayback(CRASH.playback);
   const sounds = createReplaySounds();
   let ending = null; // null: your jet crashed with you in it
@@ -81,6 +83,7 @@ export function createCrash(jet, plane, world) {
       return { ...s, path: createChasePath(s.sample, s.from, s.to, camera, heightAt), turn: camera.maxTurn * Math.PI / 180 };
     });
     views.reset();
+    orbit.reset();
     playback.reset();
     buttons.hide();
     view.start(Float64Array.from(jetPose(ending?.hit?.t ?? to))); // where it hit
@@ -89,7 +92,7 @@ export function createCrash(jet, plane, world) {
   const there = (v) => v.exists?.(from + head) ?? true;
   const followedNow = () => followed.find((v) => v.id === views.current()) ?? followed[0];
   function camera() {
-    const v = followedNow(), at = v.path.at(from + head, after), moved = v.drift?.(after);
+    const v = followedNow(), at = v.path.at(from + head, after, orbit.spot), moved = v.drift?.(after);
     if (!moved) return at;
     const north = at.north + moved[0], east = at.east + moved[1];
     return { north, east, altitude: Math.max(at.altitude + moved[2], heightAt(north, east) + CRASH.replay.minAbove), heading: at.heading };
@@ -122,8 +125,9 @@ export function createCrash(jet, plane, world) {
     views.pick(list[(list.findIndex((v) => v.id === views.wanted()) + 1) % list.length].id);
   }
 
-  // hands: the controllers, for the buttons. Returns true when it is time to start again.
-  function advance(dt, hands) {
+  // hands: the controllers, for the buttons and the right stick. keys: { x, y }, the desktop's J L
+  // and U K standing for that stick. Returns true when it is time to start again.
+  function advance(dt, hands, keys) {
     time += dt;
     buttons.show(buttonList(), status());
     const pressed = buttons.update(hands);
@@ -133,6 +137,8 @@ export function createCrash(jet, plane, world) {
       // Gone from the replay (the missile, a while after it hit): back to your jet.
       if (!followed.some((v) => v.id === views.wanted() && there(v))) views.pick('me');
       views.step(dt);
+      const hand = hands.right?.thumbPress ? null : hands.right; // pushing the stick in wobbles it
+      orbit.step(dt, hand?.thumbX || keys?.x || 0, -(hand?.thumbY ?? 0) || keys?.y || 0);
     }
     const was = phase;
     if (was === 'replay' || was === 'hold') {

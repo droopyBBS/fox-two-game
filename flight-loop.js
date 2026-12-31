@@ -130,7 +130,7 @@ export function createFlight(controls, jet, plane, world, onRestart, base) {
         if (out) { weapons.fly(sim.STEP, aircraft.state, out); gun.coast(sim.STEP); }
         bail.step();
       });
-      if ((bail.active() ? bail : crash).advance(dt, hands)) { fight.over(); restart(); }
+      if ((bail.active() ? bail : crash).advance(dt, hands, { x: controls.state.podX, y: controls.state.podY })) { fight.over(); restart(); }
       return;
     }
     waiting += dt;

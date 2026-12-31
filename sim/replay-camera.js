@@ -69,15 +69,23 @@ export function createChasePath(sample, from, to, C, groundAt) {
   return {
     // The camera at time t. after: seconds since the replay ended, over which it draws back.
     // heading: radians from north, clockwise; the camera looks that way.
-    at(t, after = 0) {
+    // orbit: the right stick's { around, raise } in radians (sim/replay-orbit.js). Around: to the
+    // camera's right. Raise: up, at the same distance from what it follows.
+    at(t, after = 0, orbit = null) {
       const f = step > 0 ? Math.min(count - 1, Math.max(0, (t - from) / step)) : 0;
       const i = Math.floor(f), j = Math.min(i + 1, count - 1), k = f - i;
       const mix = (values) => values[i] + (values[j] - values[i]) * k;
-      const heading = mix(headings);
+      const heading = mix(headings) - (orbit?.around ?? 0);
       const base = mix(distances);
       const distance = base + (C.pullBack.distance - base) * smooth(after / C.pullBack.seconds);
-      const n = mix(north) - Math.cos(heading) * distance, e = mix(east) - Math.sin(heading) * distance;
-      const high = mix(altitude) + mix(heights) * (distance / base) + mix(lift);
+      let back = distance, up = mix(heights) * (distance / base);
+      if (orbit?.raise) {
+        const reach = Math.hypot(back, up), angle = Math.atan2(up, back) + orbit.raise;
+        back = reach * Math.cos(angle);
+        up = reach * Math.sin(angle);
+      }
+      const n = mix(north) - Math.cos(heading) * back, e = mix(east) - Math.sin(heading) * back;
+      const high = mix(altitude) + up + mix(lift);
       return { north: n, east: e, altitude: Math.max(high, groundAt(n, e) + C.minAbove), heading };
     },
   };
