@@ -22,7 +22,7 @@ import { createCountermeasureFlight } from './countermeasure-flight.js';
 import { createCarrierFlight } from './carrier-flight.js';
 import { createMeatball } from './world/meatball.js';
 import { createCatapultView } from './world/catapult-view.js';
-import { startInfo } from './sim/starts.js';
+import { startInfo, inHangar } from './sim/starts.js';
 import { armament } from './sim/arming.js';
 import { createOpponents } from './opponents.js';
 import { createTankerFlight } from './tanker-flight.js';
@@ -64,7 +64,7 @@ export function createFlight(controls, jet, plane, world, onRestart, base) {
   const surfaces = () => crash.surfaces() ?? aircraft.surfaces; // as drawn: a replay shows the past
   let beginner = false; // easy flying: some leveling, and no blacking out
 
-  // where: 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', 'enemy', a kind of fight (config/fight.js), or an altitude for level flight. Left out, the last start is used again.
+  // where: 'hangar', a mission (config/missions.js), 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', 'enemy', a kind of fight (config/fight.js), or an altitude for level flight. Left out, the last start is used again.
   function restart(where = start) {
     const refused = fight.refuses(where);
     if (refused) { where = F16.quickStartAltitude; say(refused, performance.now()); }
@@ -75,8 +75,8 @@ export function createFlight(controls, jet, plane, world, onRestart, base) {
     plane.visible = true;
     plane.position.set(0, 0, 0);
     plane.quaternion.identity();
-    const onGround = where === 'hangar' || where === 'runway';
-    if (where === 'hangar') sim.resetOnRunway(aircraft, PARKING.north, PARKING.east, PARKING.heading);
+    const onGround = inHangar(where) || where === 'runway';
+    if (inHangar(where)) sim.resetOnRunway(aircraft, PARKING.north, PARKING.east, PARKING.heading);
     else if (where === 'runway') sim.resetOnRunway(aircraft);
     else if (where === 'challenge') resetOnApproach(aircraft);
     else if (where === 'carrier') carrier.reset(aircraft);
@@ -215,6 +215,7 @@ export function createFlight(controls, jet, plane, world, onRestart, base) {
     useLock: weapons.useLock,
     takeThud: weapons.takeThud,
     takeResult: fight.takeResult,
+    mission: fight.mission, // { id, run, flown } while one is being flown
     missileWarning: fight.warning,
     dispensed: counter.shots,
     setBeginner: (on) => { beginner = on; },

@@ -7,15 +7,15 @@ import { loadout } from '../sim/loadout.js';
 import { airframe } from '../sim/airframe.js';
 import { DAYLIGHT } from '../config/daylight.js';
 import { hourAt, drawSlider } from './menu-slider.js';
-import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOADOUT_ITEMS, A10_LOADOUT_ITEMS, SU27_LOADOUT_ITEMS, STARTUP_ITEMS, FIGHT_ITEMS, RESULT_ITEMS, panelHeight, pointAt } from './menu-layout.js';
+import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOADOUT_ITEMS, A10_LOADOUT_ITEMS, SU27_LOADOUT_ITEMS, STARTUP_ITEMS, FIGHT_ITEMS, RESULT_ITEMS, MISSION_ITEMS, MISSION_LOST_ITEMS, MISSION_WON_ITEMS, panelHeight, pointAt } from './menu-layout.js';
 import { skill } from '../sim/bandit-pilot.js';
 import { enemyKind } from '../sim/enemy-kind.js';
-import { drawSplit } from './menu-rows.js';
+import { drawSplit, drawNote } from './menu-rows.js';
 import { BUILD } from '../config/build.js';
 
 // Pages that open from a row, and the title of each list.
-const PAGES = { play: PLAY_ITEMS, options: OPTIONS_ITEMS, beginner: BEGINNER_ITEMS, loadout: LOADOUT_ITEMS, startups: STARTUP_ITEMS, fighting: FIGHT_ITEMS };
-const TITLES = new Map([[MAIN_ITEMS, 'FOX-TWO VR'], [PLAY_ITEMS, 'PLAY'], [OPTIONS_ITEMS, 'OPTIONS'], [BEGINNER_ITEMS, 'BEGINNER'], [LOADOUT_ITEMS, 'LOADOUT'], [SU27_LOADOUT_ITEMS, 'LOADOUT'], [A10_LOADOUT_ITEMS, 'LOADOUT'], [STARTUP_ITEMS, 'STARTUPS'], [FIGHT_ITEMS, 'FIGHTING']]);
+const PAGES = { play: PLAY_ITEMS, options: OPTIONS_ITEMS, beginner: BEGINNER_ITEMS, loadout: LOADOUT_ITEMS, startups: STARTUP_ITEMS, fighting: FIGHT_ITEMS, missions: MISSION_ITEMS };
+const TITLES = new Map([[MAIN_ITEMS, 'FOX-TWO VR'], [PLAY_ITEMS, 'PLAY'], [OPTIONS_ITEMS, 'OPTIONS'], [BEGINNER_ITEMS, 'BEGINNER'], [LOADOUT_ITEMS, 'LOADOUT'], [SU27_LOADOUT_ITEMS, 'LOADOUT'], [A10_LOADOUT_ITEMS, 'LOADOUT'], [STARTUP_ITEMS, 'STARTUPS'], [FIGHT_ITEMS, 'FIGHTING'], [MISSION_ITEMS, 'MISSIONS']]);
 const LOST_ITEMS = RESULT_ITEMS.filter((item) => item.id !== 'resume');
 const POP_MS = 250; // the menu grows to full size in this long when it opens
 
@@ -54,7 +54,8 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   let selected = 0;
   let half = 0; // which half of a split row is picked
   let drawn = '';
-  let verdict = '';   // how the last fight ended
+  let verdict = '';   // how the last fight or mission ended
+  let reason = '';    // and a mission's why
   let sliding = null; // which hand is dragging the time slider
   const pulled = { left: true, right: true };
 
@@ -65,7 +66,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   function draw() {
     if (onLoadoutPage() && items !== loadoutRows()) { items = loadoutRows(); fit(); } // the jet was just changed
     const level = Math.round(volume() * 100);
-    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${captions.isOn()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${enemyKind.name()}/${verdict}`;
+    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${captions.isOn()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${enemyKind.name()}/${verdict}/${reason}`;
     if (drawn === state) return;
     drawn = state;
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -75,7 +76,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
     g.font = 'bold 40px sans-serif';
-    const name = items === RESULT_ITEMS || items === LOST_ITEMS ? verdict : TITLES.get(items) ?? 'PAUSED';
+    const name = [RESULT_ITEMS, LOST_ITEMS, MISSION_LOST_ITEMS, MISSION_WON_ITEMS].includes(items) ? verdict : TITLES.get(items) ?? 'PAUSED';
     g.fillText(items === ITEMS || items === OPTIONS_ITEMS ? `${name}   volume ${level}%` : name, canvas.width / 2, MENU.titleHeight / 2);
     g.font = '20px sans-serif';
     g.fillStyle = '#9fb0c3';
@@ -84,6 +85,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     g.font = '36px sans-serif';
     items.forEach((item, i) => {
       const top = MENU.titleHeight + i * MENU.rowHeight;
+      if (item.note) { drawNote(g, canvas.width, reason, top); return; }
       if (item.split) { drawSplit(g, canvas.width, item, i, top, { selected, half, stopped }); return; }
       if (item.slider) { drawSlider(g, top, MENU.rowHeight, time.get(), i === selected); return; }
       const on = item.id === 'noMic' && mic.isOff();
@@ -147,6 +149,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
       turnTo(trail.pop() ?? MAIN_ITEMS);
       return;
     }
+    if (id === 'missionMenu') { trail = []; turnTo(ITEMS); return; }
     if (id === 'resume') close();
     onChoose(id);
     if (panel.visible) draw();
@@ -213,9 +216,21 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     panel.visible = beam.visible = false;
   }
 
-  // A fight is over: its result over the choices. null: nothing to say.
+  // A fight or a mission is over: its result over the choices. null: nothing to say.
+  // text: a line, or a mission's { win, title, reason } (sim/mission.js).
   function result(text) {
     if (!text) return;
+    if (text.title) {
+      verdict = text.title;
+      reason = text.reason;
+      items = text.win ? MISSION_WON_ITEMS : MISSION_LOST_ITEMS;
+      trail = [ITEMS];
+      setOpen(true);
+      selected = 1; // the first button, under the reason
+      drawn = '';
+      draw();
+      return;
+    }
     verdict = text;
     // After a loss the next fight is already loaded behind it, so there is nothing to keep flying.
     items = text === 'YOU WON' || text === 'AREA CLEAR' ? RESULT_ITEMS : LOST_ITEMS;

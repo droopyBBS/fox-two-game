@@ -13,6 +13,7 @@ import { warnMissiles } from './maws.js';
 import { inArea, fightsBack } from './enemy-jets.js';
 import { STEP } from './flight.js';
 import { enemyBase } from './enemy-base.js';
+import { isMission } from './mission.js';
 
 // you: createYourJet (sim/your-jet.js), already told where you are on this step.
 // samMissile: the radar launcher's missile (sim/sam-missile.js): { reset(), flying(),
@@ -43,7 +44,7 @@ export function createDefences({ you, base = enemyBase, samMissile = createSamMi
   });
 
   function reset(where) {
-    live = inArea(where) && fightsBack();
+    live = inArea(where) && fightsBack() && !isMission(where); // switched off on a mission
     bursts.length = puffs.length = 0;
     by = null;
     for (const [k, u] of units.entries()) {

@@ -1,5 +1,6 @@
 // Where the menu is and which row a controller is pointing at. No graphics code.
 import { COCKPIT } from '../config/cockpit.js';
+import { MISSIONS } from '../config/missions.js';
 
 export const MENU = {
   width: 0.4, height: 0.8906, y: -0.1786 - COCKPIT.eyeDrop, z: -0.6, // metres, in the cockpit
@@ -16,6 +17,7 @@ export const ITEMS = [
   { id: 'resume', label: 'Resume' },
   { id: 'loadout', label: 'Loadout >' },
   { id: 'startups', label: 'Startups >' },
+  { id: 'missions', label: 'Missions >' },
   { id: 'fighting', label: 'Fighting >' },
   { id: 'recenter', label: 'Recenter seat' },
   TIME,
@@ -45,6 +47,7 @@ export const STARTUP_ITEMS = [
 // The main menu, shown when the game loads (after the opening): two pages behind it.
 export const MAIN_ITEMS = [
   { id: 'play', label: 'Play >' },
+  { id: 'missions', label: 'Missions >' },
   { id: 'fighting', label: 'Fighting >' },
   { id: 'loadout', label: 'Loadout >' },
   { id: 'options', label: 'Options >' },
@@ -67,6 +70,24 @@ export const RESULT_ITEMS = [
   { id: 'fighting', label: 'Fighting >' },
   { id: 'resume', label: 'Keep flying' },
   { id: 'leaveFight', label: 'Stop fighting' },
+];
+
+// Missions: a page of them (config/missions.js), and the card when one ends, under its title. A `note`
+// row is words, not a button.
+export const MISSION_ITEMS = [
+  ...Object.entries(MISSIONS).map(([id, { title }]) => ({ id, label: title[0] + title.slice(1).toLowerCase() })),
+  { id: 'back', label: 'Back' },
+];
+export const MISSION_LOST_ITEMS = [
+  { id: 'reason', note: true },
+  { id: 'retryMission', label: 'Retry' },
+  { id: 'missionMenu', label: 'Menu' },
+];
+export const MISSION_WON_ITEMS = [
+  { id: 'reason', note: true },
+  { id: 'retryMission', label: 'Fly again' },
+  { id: 'missionMenu', label: 'Menu' },
+  { id: 'resume', label: 'Keep flying' },
 ];
 
 // Play: where to start.

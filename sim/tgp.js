@@ -63,6 +63,7 @@ function create() {
   let point = null;    // [north, east, up]: what the pod looks at
   let id = null;       // the vehicle it has locked
   let view = 0;
+  let aim = null;      // { north, east } a mission points it at, over the two usual places
   let pushing = false; // the thumbstick is moving the sight
   let waitX = 0, waitY = 0, wait = 0; // thumbstick movement not yet applied, and how long it has built up
   let terrain = false; // a hill is in the way
@@ -94,6 +95,7 @@ function create() {
 
   // The column or the enemy base: the nearer one, but not one left far behind while the other is ahead.
   function steerpoint() {
+    if (aim) return aim;
     const [fn, fe] = toWorld([1, 0, 0]);
     const away = (p) => Math.hypot(p.north - own.north, p.east - own.east);
     const usable = (p) => (p.north - own.north) * fn + (p.east - own.east) * fe > 0 || away(p) < TGP.behindReach;
@@ -219,6 +221,7 @@ function create() {
     lockedId: () => id,
     setGround,
     toggle: () => setGround(!on),
+    steerTo(at) { aim = at; }, // null: the usual places again
     // Put the sight on { north, east, up }, or lock vehicle { id }. For the "Bombing run" start.
     designate(to) {
       if (to?.id !== undefined) {

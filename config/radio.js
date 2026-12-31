@@ -4,6 +4,10 @@ import { LINES } from './tutorial.js';
 // tools/make-radio-clips.ps1, so run that again after changing any words.
 export const CALLS = {
   ...LINES, // the instructor, in tutorial.js
+  // a mission's orders (config/missions.js): a deeper voice
+  briefStrike1: { by: 'command', text: 'Viper one six, this is Command. Your orders. Strike the enemy base, three three miles north.' },
+  briefStrike2: { by: 'command', text: 'Destroy both jet shelters. You have two laser guided bombs.' },
+  briefStrike3: { by: 'command', text: 'Then come home and land. Good hunting.' },
   // the pilot
   askTaxi: { by: 'pilot', text: 'Tower, Viper one six, request taxi.' },
   askTakeoff: { by: 'pilot', text: 'Tower, Viper one six, ready for departure, request takeoff.' },

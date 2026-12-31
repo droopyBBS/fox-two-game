@@ -23,6 +23,7 @@ import { touching } from './hitbox.js';
 import { createJetRadar } from './enemy-jet-radar.js';
 import { AREA_JETS } from '../config/bvr.js';
 import { rwr } from './rwr.js';
+import { isMission } from './mission.js';
 
 // What the area is told about its base (sim/enemy-base.js, which restarts with your weapons, through
 // sky.onReset). Left out: nothing is ever destroyed.
@@ -134,10 +135,10 @@ export function createEnemyJets({ base = WHOLE, counter = NO_FLARES, random = Ma
       live = inArea(where);
       sky.join(live ? source : null);
       kills.join(live ? struck : null);
-      told = saidAsleep = false;
+      told = saidAsleep = isMission(where); // a mission: parked, and not a word about them
       shooter = null;
       counted = 0;
-      asleep = !fightsBack();
+      asleep = isMission(where) || !fightsBack();
       scramble.reset();
       mine.reset();
       you.reset();

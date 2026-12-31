@@ -34,6 +34,7 @@ import { createSwitchInput } from './input/switch-input.js';
 import { createInfoLabel } from './cockpit/info-label.js';
 import { createBlackout } from './ui/blackout.js';
 import { createTutorial } from './ui/tutorial.js';
+import { createMissionBriefing } from './mission-briefing.js';
 import { createEjectionView } from './world/ejection-view.js';
 import { followWindowSize } from './ui/window-size.js';
 
@@ -73,6 +74,7 @@ const radio = createRadioSession(renderer, sound);
 jet.add(radio.mesh);
 const tutorial = createTutorial({ restart: (where) => flight.restart(where) });
 jet.add(tutorial.mesh);
+const briefing = createMissionBriefing(); jet.add(briefing.mesh); // a mission's orders
 const flight = createFlight(controls, jet, plane, world, (start) => { // what the start means: sim/starts.js
   startup.reset(start.cold);
   canopy.reset(start.cold);
@@ -163,7 +165,7 @@ renderer.setAnimationLoop((time) => {
   radar.update(dt, r, traffic.targets(), startup.avionics('radar'), !paused && !flight.crashed(), hands.right, controls.held().stick, used.tapped);
   sound.update(menu.onTitle() ? QUIET : r, flight.vision());
   const active = !paused && !flight.crashed() && !r.ejected;
-  const lines = tutorial.update(dt, { active, r, controls, startup, cleared: radio.cleared() });
+  const lines = [...tutorial.update(dt, { active, r, controls, startup, cleared: radio.cleared() }), ...briefing.update(dt, active, flight.mission())];
   radio.update(dt, { active, hands, r, startup, controls, lines });
   const lockedWay = targetBoxes.lockedDirection(traffic.targets(), world.position);
   r.lockRange = targetBoxes.lockedRange(); // for the gun sight

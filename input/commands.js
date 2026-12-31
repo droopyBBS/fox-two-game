@@ -10,6 +10,7 @@ import { FIGHT } from '../config/fight.js';
 import { REFUEL } from '../config/refuel.js';
 import { CARD } from '../config/card.js';
 import { SCRAMBLE } from '../config/scramble.js';
+import { MISSIONS } from '../config/missions.js';
 import { airframe as jetNow } from '../sim/airframe.js';
 import { skill } from '../sim/bandit-pilot.js';
 import { enemyKind } from '../sim/enemy-kind.js';
@@ -54,7 +55,7 @@ export function createCommands({ renderer, menu, flight, sound, outside, switche
 
   // A row chosen on the menu.
   const FIGHTS = Object.keys(FIGHT.starts);
-  const STARTS = ['quick', 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', 'enemy', 'high', 'low', ...FIGHTS, 'fightAgain', 'leaveFight'];
+  const STARTS = ['quick', 'hangar', 'runway', 'challenge', 'carrier', 'trap', 'bombing', 'refuel', 'enemy', 'high', 'low', ...FIGHTS, 'fightAgain', 'leaveFight', ...Object.keys(MISSIONS), 'retryMission'];
   const BEGINNER = ['easy', 'lessonFly', 'lessonStart']; // easy flying, with or without a lesson
   function choose(id) {
     if (STARTS.includes(id) || BEGINNER.includes(id)) {
@@ -77,7 +78,9 @@ export function createCommands({ renderer, menu, flight, sound, outside, switche
     if (id === 'low') flight.restart(F16.lowAltitude);
     if (id === 'quick') flight.restart(F16.quickStartAltitude);
     if (FIGHTS.includes(id)) { airframe?.choose(FIGHT.jet); flight.restart(id); } // both fly the F-16 for now
-    if (id === 'fightAgain') flight.restart();
+    if (MISSIONS[id] || id === 'retryMission') loadout.lend(null); // fresh bombs, whatever was taken off
+    if (id === 'fightAgain' || id === 'retryMission') flight.restart();
+    if (MISSIONS[id]) { airframe?.choose(MISSIONS[id].jet); flight.restart(id); }
     if (id === 'leaveFight') flight.restart(F16.quickStartAltitude);
     if (id === 'skill') skill.cycle();
     if (id === 'enemyJet') enemyKind.cycle();

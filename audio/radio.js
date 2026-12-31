@@ -8,6 +8,7 @@ export function createRadio(sound) {
   let queue = [];
   let current = null;      // { call, left seconds, source }
   let gap = 0;
+  let late = 0;            // seconds a mission's orders have waited for their recording
   const meta = (item) => (typeof item === 'string' ? CALLS[item] : item);
 
   function load(context) {
@@ -42,7 +43,7 @@ export function createRadio(sound) {
       const { context, master } = output;
       const band = context.createBiquadFilter();
       band.type = 'bandpass';
-      band.frequency.value = 1600;
+      band.frequency.value = call.by === 'command' ? 1000 : 1600; // lower, to keep the deep voice
       band.Q.value = 0.8;
       const gain = context.createGain();
       gain.gain.value = AUDIO.volume.radio;
@@ -86,7 +87,10 @@ export function createRadio(sound) {
     } else {
       gap -= dt;
       // Distance calls follow hard on whatever came before.
-      if (queue.length && gap <= (meta(queue[0]).quick ? 0.5 : 0) && !hold) {
+      // A mission's orders are said once, so they wait a while for their recording to arrive.
+      const awaited = !!output && !!queue.length && meta(queue[0]).by === 'command' && !clips[queue[0]] && (late += dt) < 15;
+      if (queue.length && gap <= (meta(queue[0]).quick ? 0.5 : 0) && !hold && !awaited) {
+        late = 0;
         sound.click(); // key the microphone
         start(queue.shift(), output);
       }
@@ -99,6 +103,7 @@ export function createRadio(sound) {
     current = null;
     queue = [];
     gap = 0;
+    late = 0;
   }
 
   return { update, reset, busy: () => !!current || queue.length > 0 };

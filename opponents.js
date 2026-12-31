@@ -2,7 +2,7 @@
 // and the enemy area (enemy-flight.js, and its guns and missiles on the ground, enemy-defence-flight.js).
 // Only one of the two is there on any flight.
 import { F16 } from './config/f16.js';
-import { N, E } from './sim/flight.js';
+import { N, E, U, V, W } from './sim/flight.js';
 import { ENEMY_BASE } from './config/enemy-base.js';
 import { SCRAMBLE } from './config/scramble.js';
 import { placeLevel } from './sim/fight-start.js';
@@ -13,6 +13,9 @@ import { createFightFlight } from './fight-flight.js';
 import { createEnemyFlight } from './enemy-flight.js';
 import { createDefenceFlight } from './enemy-defence-flight.js';
 import { createAreaGoal } from './sim/area-goal.js';
+import { createMissionGoal, isMission } from './sim/mission.js';
+import { MISSIONS } from './config/missions.js';
+import { tgp } from './sim/tgp.js';
 import { fightsBack } from './sim/enemy-jets.js';
 import { sky } from './sim/sky.js';
 import { NOTCH } from './config/bvr.js';
@@ -24,6 +27,7 @@ export function createOpponents(world, base) {
   const area = createEnemyFlight(world, base);
   const ground = createDefenceFlight(world, area.jets);
   const goal = createAreaGoal({ jetsDown: area.jets.jetsDown }); // winning the area, and its result
+  const mission = createMissionGoal({ base });
   let noteFor = 3000; // ms the start's note stays up
 
   return {
@@ -32,6 +36,7 @@ export function createOpponents(world, base) {
     // A line saying why this start cannot be flown in the jet picked now, or null.
     refuses(where) {
       if (!fight.canFly(where)) return 'FIGHTS ARE F-16 ONLY FOR NOW';
+      if (isMission(where) && airframe() !== MISSIONS[where].jet) return 'MISSIONS ARE F-16 ONLY FOR NOW';
       return where === 'enemy' && !SCRAMBLE.jets.includes(airframe()) ? 'ENEMY TERRITORY: F-16, A-10 AND F-18 ONLY' : null;
     },
     place(aircraft, where) {
@@ -45,22 +50,28 @@ export function createOpponents(world, base) {
       sky.setHot(false);
       area.reset(aircraft, where);
       ground.reset(where);
-      goal.reset(where, area.jets.live() && fightsBack()); // asleep, it has no score to keep
+      goal.reset(where, area.jets.live() && fightsBack() && !isMission(where)); // asleep, it has no score to keep
+      mission.reset(where);
+      tgp.steerTo(isMission(where) ? MISSIONS[where].aim : null);
       const note = fight.reset(aircraft, where);
-      const bare = where === 'enemy' && !loadout.count('gbu12');
+      const bare = (where === 'enemy' || isMission(where)) && !loadout.count('gbu12');
       noteFor = bare ? SCRAMBLE.noteSeconds * 1000 : 3000;
       return bare ? NO_BOMBS : note;
     },
     noteTime: () => noteFor,
+    lend: (where) => (isMission(where) ? MISSIONS[where].stores : fight.lend(where)),
+    mission: mission.now,
     limit: (input) => area.limit(fight.limit(input)),
     step(dt, aircraft, options) {
       const a = fight.step(dt, aircraft, options), b = area.step(dt, aircraft, options);
       ground.step(dt, aircraft, options); // its hits are felt on the next step, through area
-      if (b.destroyed && !options.gone) goal.lost(area.jets.damage.destroyed() ? 'SHOT DOWN' : 'COLLISION');
+      const how = area.jets.damage.destroyed() ? 'SHOT DOWN' : 'COLLISION';
+      if (b.destroyed && !options.gone) { goal.lost(how); mission.lost(how); }
       const s = aircraft.state, said = a.note ?? b.note;
       sky.setHot(area.jets.live() && Math.hypot(s[N] - ENEMY_BASE.north, s[E] - ENEMY_BASE.east) < NOTCH.nearBase);
       const told = goal.step(dt, { me: { north: s[N], east: s[E] }, gone: options.gone, quiet: !!said });
-      return { note: said ?? told, broke: a.broke ?? b.broke, destroyed: a.destroyed || b.destroyed };
+      const aim = mission.step(dt, { me: { north: s[N], east: s[E] }, onGround: aircraft.onGround, speed: Math.hypot(s[U], s[V], s[W]), gone: options.gone });
+      return { note: said ?? aim ?? told, broke: a.broke ?? b.broke, destroyed: a.destroyed || b.destroyed };
     },
     // Everything that fights you, as it is now, for the crash replay; null on a flight with nothing.
     snapshot() {
@@ -73,9 +84,9 @@ export function createOpponents(world, base) {
     warning: () => fight.warning() || area.warning() || ground.warning(),
     draw(dt, aircraft) { fight.draw(dt, aircraft); ground.draw(dt); area.draw(dt, aircraft, ground); },
     pose(t) { fight.pose(t); area.pose(t); },
-    lost(how) { fight.lost(how); goal.lost(how); },
-    over() { fight.over(); goal.over(); },
-    takeResult: () => fight.takeResult() ?? goal.takeResult(),
+    lost(how) { fight.lost(how); goal.lost(how); mission.lost(how); },
+    over() { fight.over(); goal.over(); mission.over(); },
+    takeResult: () => fight.takeResult() ?? goal.takeResult() ?? mission.takeResult(),
     area: area.jets,
     // Every cannon and every set of chaff and flares against you, for the crash replay's recording.
     guns: [fight.gun, ...area.jets.jets.map((j) => j.gun)],

@@ -20,6 +20,19 @@ export function drawSplit(g, width, item, row, top, { selected, half, stopped })
   g.font = '36px sans-serif';
 }
 
+// A row of words, not a button: why a mission ended, on up to two lines.
+export function drawNote(g, width, text, top) {
+  g.font = '24px sans-serif';
+  const rows = [''];
+  for (const word of text.split(' ')) {
+    const longer = rows.at(-1) ? `${rows.at(-1)} ${word}` : word;
+    if (rows.at(-1) && g.measureText(longer).width > width - 40) rows.push(word);
+    else rows[rows.length - 1] = longer;
+  }
+  rows.forEach((row, i) => g.fillText(row, width / 2, top + MENU.rowHeight / 2 + (i - (rows.length - 1) / 2) * 28));
+  g.font = '36px sans-serif';
+}
+
 // A loadout row: one button per wing, showing what hangs there.
 function drawStores(g, width, item, row, top, { selected, half }) {
   const wide = (width - 40) / 2;
