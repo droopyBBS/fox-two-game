@@ -18,6 +18,7 @@ import { MISSILES } from '../config/missile.js';
 
 const RAD = Math.PI / 180;
 const H = 0.5; // the step of the time estimate, seconds
+const G = 9.80665;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const length = (a) => Math.hypot(a[0], a[1], a[2]);
@@ -92,10 +93,13 @@ function estimate(m, M, aim) {
   const approach = -dot(aim.v, to) / Math.max(range, 1); // how fast the target comes to meet it
   let speed = Math.hypot(m.vn, m.ve, m.vu);
   const whole = Math.max(range, 1);
+  const climb = Math.max(-1, Math.min(1, (aim.p[2] - m.u) / whole));
+  const load = G * Math.sqrt(1 - climb * climb), drop = M.drop ?? MISSILES.drop;
   for (let t = 0, age = m.age; age < M.life; t += H, age += H) {
     const height = m.u + (aim.p[2] - m.u) * (1 - range / whole); // on the straight line there
-    const push = speedChange(M, age, height, speed);
-    speed = Math.min(M.topSpeed, Math.max(0, speed + push * H));
+    const along = age < drop ? 0 : speedChange(M, age, height, speed, load) - G * climb;
+    speed = Math.min(M.topSpeed, Math.max(0, speed + along * H));
+    if (age > drop + M.burn && speed < MISSILES.dead) break; // it will not get there
     const next = range - (speed + approach) * H;
     if (M.active && !m.active && toActive === null && next <= M.active) toActive = t + H;
     if (next <= 0) { toImpact = t + (H * range) / (range - next); break; }

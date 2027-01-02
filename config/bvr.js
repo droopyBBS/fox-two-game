@@ -35,8 +35,8 @@ export const NOTCH = {
 };
 
 // The enemy's radar missiles (sim/bandit-shot.js). It fires one when its radar has had you locked for
-// `delay` seconds, you are within `range` and within `nose` degrees of its nose, `gap` seconds after the
-// last one, with fewer than `most` of them still on their way. Nearer than minRange it uses heat missiles.
+// `delay` seconds, you are within `range` and within `nose` degrees of its nose, the missile can reach
+// you (config/shooting.js), `gap` seconds after the last one, with fewer than `most` still on their way. Nearer than minRange it uses heat missiles.
 export const SHOT = {
   nose: 30,
   minRange: 4500,
@@ -48,11 +48,11 @@ export const SHOT = {
 };
 
 // The enemy area's two Su-27s (sim/enemy-jet-radar.js): each has a radar like the one above and R-27R
-// radar missiles (held on you until they hit). By the "Enemy:" skill, as SHOT above.
+// radar missiles (held on you until they hit). By the "Enemy:" skill, as SHOT above. range is the
+// farthest they ever try; flying away or low, they wait until nearer (config/shooting.js).
 export const AREA_JETS = {
   label: '29',        // what your warning scope calls an Su-27
   missiles: 2,        // R-27Rs each
-  rear: 0.5,          // times the range when you are flying away from it
   look: 0.2,          // seconds between checks that no hill is in the way
   skills: {
     Rookie: { range: 18000, delay: 8, gap: 25, most: 1 },

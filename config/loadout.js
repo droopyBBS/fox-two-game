@@ -1,3 +1,5 @@
+import { HARM } from './harm.js';
+
 // The loadout view: you stand in your hangar and look at the jet, nose towards
 // you. The jet stands where it parks (`PARKING` in config/airfield.js). Estimates.
 export const LOADOUT = {
@@ -22,7 +24,7 @@ export const STATIONS = {
   f16: [
     ...pair('tip', ['aim9'], 'tip', 4.87, -1.07, 5.55),
     ...pair('mid', ['aim120', 'aim9', 'gbu12'], 'wing', 3.55, -1.47, 4.7),
-    ...pair('in', ['aim120'], 'wing', 2.3, -1.5, 4.3),
+    ...pair('in', ['aim120', 'harm'], 'wing', 2.3, -1.5, 4.3),             // stations 3 and 7
   ],
   f18: [
     ...pair('tip', ['aim9'], 'tip', 5.72, -0.95, 5.5),
@@ -56,9 +58,11 @@ export const DEFAULT_LOADOUT = { tip: 'aim9', mid: 'aim120', in: 'aim120', nac: 
 // The names the loadout page shows for each row, and for each store.
 export const STATION_NAMES = { tip: 'Wingtip', mid: 'Outer', in: 'Inner', nac: 'Nacelle', cen: 'Centre' };
 export const STATION_SIDES = { cen: ['front', 'rear'] }; // a row's two halves, if not L and R
-export const STORE_NAMES = { aim9: 'AIM-9', aim120: 'AIM-120', gbu12: 'GBU-12', r73: 'R-73', r27r: 'R-27R', r27et: 'R-27ET' };
+export const STORE_NAMES = { aim9: 'AIM-9', aim120: 'AIM-120', gbu12: 'GBU-12', r73: 'R-73', r27r: 'R-27R', r27et: 'R-27ET', harm: HARM.name };
 // Metres a store hangs lower than a missile on the same pylon, being fatter.
-export const STORE_HANG = { gbu12: 0.05 };
+export const STORE_HANG = { gbu12: 0.05, harm: HARM.hang };
+// Metres a store sits ahead of its station point.
+export const STORE_AHEAD = { harm: HARM.ahead };
 // The twin-missile adapter (F-18 only, one per wing station that is not a wingtip: four in all). It
 // holds two of the station's store side by side, so one slot carries two missiles. Estimates.
 export const TWIN = {

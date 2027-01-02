@@ -1,5 +1,6 @@
 // The words on the small temporary readout: frame rate, throttle, gear and sound.
 import { F16 } from '../config/f16.js';
+import { frameFigures } from './frame-meter.js';
 
 export function createReadoutText({ readout, controls, startup, sound }) {
   let frames = 0;
@@ -16,6 +17,7 @@ export function createReadoutText({ readout, controls, startup, sound }) {
     const message = r.message || (startup.state.hot && startup.state.lit ? 'HOT START' : '');
     readout.draw({
       fps,
+      timing: frameFigures(),
       throttle: Math.round(controls.state.throttle * 100),
       afterburner: controls.state.throttle > F16.controls.afterburnerAt,
       status: r.onGround && controls.state.parked ? 'PARK BRAKE'

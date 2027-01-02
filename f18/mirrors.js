@@ -3,6 +3,7 @@
 // line of sight up in it. So the view changes as you move your head, for the price of one extra
 // drawing of the scene. Curved like the real ones, so they take in more than a flat glass would.
 // Positions here are before the canopy rails are lowered, like CANOPY's.
+import { PERFORMANCE } from '../config/performance.js';
 import * as THREE from 'three';
 import { COCKPIT } from '../config/cockpit.js';
 import { rounded } from '../cockpit/parts.js';
@@ -151,16 +152,18 @@ export function createF18Mirrors() {
     vertexShader, fragmentShader,
   });
 
-  let seen = false, hooked = false, drawing = false, player = null;
+  let seen = false, hooked = false, drawing = false, player = null, waited = Infinity;
   const here = new THREE.Vector3(), there = new THREE.Vector3(), turned = new THREE.Quaternion();
   const backwards = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
   function draw(renderer, scene, camera) {
     if (drawing || !seen) return; // drawing: the rear picture's own drawing comes through here too
     seen = false;
+    if (++waited < PERFORMANCE.mirrorEvery) return;
     // Looked at from far off (outside view, ejected) they are too small to be worth it.
     group.localToWorld(here.copy(stand));
     if (here.distanceTo(there.setFromMatrixPosition(camera.matrixWorld)) > 2) return;
+    waited = 0;
     rear.position.copy(here);
     rear.quaternion.copy(group.getWorldQuaternion(turned)).multiply(backwards);
     rear.updateMatrixWorld();

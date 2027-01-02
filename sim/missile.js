@@ -1,5 +1,5 @@
 // Guided missiles against whoever is in the sky (sim/sky.js): what a seeker can see, the launch, and the flight
-// (proportional navigation, limited turn, motor then coasting). North, east, up in metres.
+// (proportional navigation, limited turn, motor, drag and gravity). North, east, up in metres.
 // No graphics code.
 import { MISSILES } from '../config/missile.js';
 import { sky } from './sky.js';
@@ -9,7 +9,7 @@ import { turn } from './hitbox.js';
 import { loadout } from './loadout.js';
 import { heightAt } from './terrain.js';
 import { guide, report, between } from './missile-datalink.js';
-import { speedChange } from './missile-motion.js';
+import { speedChange, turnLimit } from './missile-motion.js';
 import { beaming } from './notch.js';
 import * as calls from './missile-calls.js';
 
@@ -110,9 +110,7 @@ export function createMissiles(targets = sky, stores = loadout) {
       const steer = guide(m, M, truth, seconds, lit);
       const target = f ? { p: f.p, v: f.v } : steer;
       if (m.age > drop) {
-        a = [0, 0, 0];
-        const thrust = speedChange(M, m.age, m.u, speed);
-        a = a.map((x, j) => x + dir[j] * thrust);
+        let turning = [0, 0, 0]; // what guidance asks for, across its path
         if (target) {
           const r = [target.p[0] - m.n, target.p[1] - m.e, target.p[2] - m.u];
           const range = Math.max(length(r), 1);
@@ -122,13 +120,18 @@ export function createMissiles(targets = sky, stores = loadout) {
           const closing = Math.max(-dot(r, vr) / range, 0);
           const off = Math.acos(Math.min(1, Math.max(-1, dot(los, dir))));
           if (off < M.gimbal * RAD) { // it has not lost sight of the jet
-            let cmd = scale(cross(spin, los), M.nav * closing);
-            const g = length(cmd) / G;
-            if (g > M.maxG) cmd = scale(cmd, M.maxG / g);
-            a = a.map((x, j) => x + cmd[j]);
+            const cmd = scale(cross(spin, los), M.nav * closing);
+            const along = dot(cmd, dir); // fins cannot push it forwards or back
+            turning = cmd.map((x, j) => x - dir[j] * along);
           }
         }
-        a[2] -= G * 0.15; // the fins carry most of the weight
+        // The body and fins also hold its weight across the path, and that costs drag like any turn. Too
+        // slow or too high to pull what it wants, it turns less and sags.
+        let lift = turning.map((x, j) => x + G * ((j === 2 ? 1 : 0) - dir[j] * dir[2]));
+        const limit = turnLimit(M, m.age, m.u, speed), load = length(lift);
+        if (load > limit) lift = scale(lift, limit / load);
+        const along = speedChange(M, m.age, m.u, speed, Math.min(load, limit));
+        a = a.map((x, j) => x + lift[j] + dir[j] * along);
       }
       const from = [m.n, m.e, m.u];
       m.vn += a[0] * dt; m.ve += a[1] * dt; m.vu += a[2] * dt;

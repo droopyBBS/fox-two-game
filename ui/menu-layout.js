@@ -72,22 +72,10 @@ export const RESULT_ITEMS = [
   { id: 'leaveFight', label: 'Stop fighting' },
 ];
 
-// Missions: a page of them (config/missions.js), and the card when one ends, under its title. A `note`
-// row is words, not a button.
+// Missions: a page of them (config/missions.js). How one ends is on a clipboard (ui/score-clipboard.js).
 export const MISSION_ITEMS = [
   ...Object.entries(MISSIONS).map(([id, { title }]) => ({ id, label: title[0] + title.slice(1).toLowerCase() })),
   { id: 'back', label: 'Back' },
-];
-export const MISSION_LOST_ITEMS = [
-  { id: 'reason', note: true },
-  { id: 'retryMission', label: 'Retry' },
-  { id: 'missionMenu', label: 'Menu' },
-];
-export const MISSION_WON_ITEMS = [
-  { id: 'reason', note: true },
-  { id: 'retryMission', label: 'Fly again' },
-  { id: 'missionMenu', label: 'Menu' },
-  { id: 'resume', label: 'Keep flying' },
 ];
 
 // Play: where to start.

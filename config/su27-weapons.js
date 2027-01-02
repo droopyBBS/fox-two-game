@@ -6,7 +6,7 @@ export const SU27_WCS = {
   helmetDwell: 0.25,   // seconds the ring must rest on a jet before the seeker takes it
   holdAngle: 60,       // once it has one, it keeps it this far off the nose, wherever you look
   boresightCone: 4,    // with no helmet sight and no lock, the R-73's seeker sees only this far round the nose
-  noEscape: 0.6,       // the second range mark (turning target), as a share of the greatest
+  every: 0.1,          // seconds between launch range searches (the greatest and the turning one in turn)
   gunRange: 1200,      // the aiming cross shows with a lock nearer than this
 };
 export const SU27_SIGHT = {

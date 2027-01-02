@@ -33,3 +33,21 @@ export const MISSION = {
   bombWait: 45,    // seconds with no bomb left and a shelter up before saying so (the last may be falling)
   card: { width: 0.225, height: 0.18, position: [0.265, -0.16, -0.68] }, // metres, right of the HUD
 };
+
+// The score on the clipboard when a mission ends (sim/mission-score.js). Points add up to 100.
+export const SCORE = {
+  takeoff: 10, shelter: 25, home: 10, // the parts done
+  bombs: 10,                          // all of it when every bomb dropped took out a shelter
+  time: 10, quick: 600, slow: 1200,   // takeoff to stopped, seconds: all points up to quick, none from slow
+  touchdown: 10, soft: 1.5, hard: 5,  // sink rate at touchdown, m/s: all points up to soft, none from hard
+  // The least total for each grade, best first.
+  grades: [['A+', 97], ['A', 93], ['A-', 90], ['B+', 87], ['B', 83], ['B-', 80], ['C+', 77], ['C', 73], ['C-', 70],
+    ['D+', 67], ['D', 63], ['D-', 60], ['F+', 50], ['F', 30], ['F-', 0]],
+};
+
+// The clipboard the score is on. Metres, in the cockpit.
+export const CLIPBOARD = {
+  width: 0.24, height: 0.33,
+  position: [0, -0.25, -0.46], // where it pops up (your eyes are at y -0.12)
+  grab: 0.06,                  // a squeeze this near it, or pointing at it, picks it up
+};

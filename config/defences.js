@@ -36,7 +36,9 @@ export const DEFENCES = {
     reaction: 5,            // seconds after first seeing you before the seeker is tried
     lock: 3,                // seconds the seeker must hold you
     minRange: 500,
-    rear: 5200, front: 3500, // farthest launch at a jet flying away, or coming at them (cooler)
+    // The seeker's farthest, at a jet flying away or coming at them (cooler). The missile must also be
+    // able to catch you (config/shooting.js): going away that is nearer, about 2 km.
+    rear: 5200, front: 3500,
     idle: 0.7,              // times that with your throttle at idle
     floor: 10, ceiling: 3500, // your height above them, lowest and highest
     missiles: 2,            // for each team, until the flight restarts
@@ -56,7 +58,7 @@ export const DEFENCES = {
     floor: 25,            // lower than this over it you are lost in the ground clutter
     ceiling: 5000,
     antenna: 2.5,         // above the middle of the vehicle
-    missileRange: [1500, 10000],
+    missileRange: [1500, 10000], // and only when the missile can reach (config/shooting.js)
     launchDelay: 4,       // seconds of steady track before the first may go (your warning)
     missiles: 6,          // until the flight restarts
     gap: 12,              // seconds between them at least; one in the air at a time

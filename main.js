@@ -131,7 +131,7 @@ renderer.setAnimationLoop((time) => {
   const paused = menu.isOpen() || intro.update(dt, hands); // true while the opening plays
   let used = { held: [] };
   if (paused) {
-    menu.update(hands); // the jet is frozen while the menu is open
+    if (menu.onClipboard()) controls.letGo(); menu.update(hands); // the jet is frozen while either is up
   } else {
     const held = controls.held();
     used = switches.update(hands, { left: held.throttle, right: held.stick });

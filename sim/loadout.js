@@ -2,7 +2,7 @@
 // `slots` says which missiles are still on the rails in flight (a launch takes one off). A station
 // with a twin adapter (F-18) has two slots, otherwise one. Each jet remembers its own picks.
 // No graphics code.
-import { STATIONS, DEFAULT_LOADOUT, TWIN, STORE_HANG } from '../config/loadout.js';
+import { STATIONS, DEFAULT_LOADOUT, TWIN, STORE_HANG, STORE_AHEAD } from '../config/loadout.js';
 import { CG } from '../config/landing-gear.js';
 import { COCKPIT } from '../config/cockpit.js';
 import { airframe } from './airframe.js';
@@ -95,7 +95,7 @@ export const loadout = {
     const [x, y, z] = s.at;
     const twin = twins(id)[s.id];
     const across = twin ? (slot ? 1 : -1) * TWIN.spread : 0; // the outer missile of a pair is the second
-    return { station: s.id, at: [CG[2] - z, x + across - CG[0], CG[1] - (y - (twin ? TWIN.drop : 0) - (STORE_HANG[type] ?? 0) - COCKPIT.railDrop)] };
+    return { station: s.id, at: [CG[2] - z + (STORE_AHEAD[type] ?? 0), x + across - CG[0], CG[1] - (y - (twin ? TWIN.drop : 0) - (STORE_HANG[type] ?? 0) - COCKPIT.railDrop)] };
   },
   // Back to what was picked: a restart.
   rearm(id = airframe()) {

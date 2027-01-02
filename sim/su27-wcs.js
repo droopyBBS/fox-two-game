@@ -5,6 +5,7 @@
 import { MISSILES } from '../config/missile.js';
 import { SU27_WCS as W } from '../config/su27-weapons.js';
 import { sky } from './sky.js';
+import { SEARCHES } from './launch-zone.js';
 import { turn } from './hitbox.js';
 import { armament } from './arming.js';
 
@@ -17,6 +18,22 @@ function create() {
   let look = null, scope = null; // where the helmet looks [forward, right, down], and the radar's picture
   let held = null, resting = null, rested = 0; // the R-73's helmet lock, and the jet the ring is resting on
   let info = empty();
+  let reach = null; // the launch ranges worked out last: { id, weapon, rpi, rtr, wait, turn }
+
+  // How far the picked missile reaches on this jet (sim/launch-zone.js, the same flight as the missile
+  // flies): one of the two searches at a time, every W.every seconds. A seeker sees no farther than
+  // its own range, whatever the missile could fly.
+  function ranges(dt, M, weapon, seen) {
+    if (reach?.id !== seen.id || reach.weapon !== weapon) reach = { id: seen.id, weapon, rpi: SEARCHES.rpi(M, seen.shot), rtr: SEARCHES.rtr(M, seen.shot), wait: W.every, turn: 0 };
+    else if ((reach.wait -= dt) <= 0) {
+      const name = reach.turn++ % 2 ? 'rtr' : 'rpi';
+      reach[name] = SEARCHES[name](M, seen.shot);
+      reach.wait += W.every;
+    }
+    const share = (seen.aspect + 1) / 2; // 0 head on, 1 tail on
+    const cap = M.semiActive ? Infinity : M.head + (M.rear - M.head) * share;
+    return { rmax: Math.min(reach.rpi, cap), rtr: Math.min(reach.rtr, cap) };
+  }
 
   function empty() {
     return { combat: false, weapon: 'gun', mode: 'scan', target: null, dir: null, range: 0, closure: 0, rmax: 0, rtr: 0, rmin: 0, shoot: false, limit: false, helmet: false, guiding: false, beep: null };
@@ -38,6 +55,8 @@ function create() {
       id: i, range, dir: turn([q0, -q1, -q2, -q3], los),
       closure: -dot([v[0] - own.vn, v[1] - own.ve, v[2] + own.vu], los),
       aspect: dot(v, los) / speed,
+      // The shot as the launch-range search wants it.
+      shot: { range, speed: Math.hypot(own.vn, own.ve, own.vu), altitude: own.up, targetAltitude: a.altitude, targetSpeed: Math.hypot(v[0], v[1]), angle: Math.acos(Math.max(-1, Math.min(1, -dot(v, los) / speed))) },
     };
   }
 
@@ -91,9 +110,7 @@ function create() {
     Object.assign(next, { target: seen.id, dir: seen.dir, range: seen.range, closure: seen.closure });
     const M = MISSILES[weapon];
     if (!M) return null; // the gun
-    const share = (seen.aspect + 1) / 2; // 0 head on, 1 tail on
-    next.rmax = M.head + (M.rear - M.head) * share;
-    next.rtr = next.rmax * W.noEscape;
+    Object.assign(next, ranges(dt, M, weapon, seen));
     next.rmin = M.minRange;
     const off = angle(seen.dir, [1, 0, 0]);
     const inZone = seen.range <= next.rmax && seen.range >= next.rmin && off <= (weapon === 'r73' ? W.holdAngle : M.gimbal);
@@ -110,7 +127,7 @@ function create() {
     scope: () => scope,
     // flying: the missiles in the air, to flash the attack mark while a semi-active one needs the lock.
     watch(flying, lock) { info.guiding = flying.some((m) => MISSILES[m.type].semiActive && m.target !== null && m.target === lock); },
-    reset() { held = resting = null; rested = 0; info = empty(); },
+    reset() { held = resting = reach = null; rested = 0; info = empty(); },
   };
 }
 

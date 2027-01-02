@@ -7,10 +7,11 @@ import { loadout } from '../sim/loadout.js';
 import { airframe } from '../sim/airframe.js';
 import { DAYLIGHT } from '../config/daylight.js';
 import { hourAt, drawSlider } from './menu-slider.js';
-import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOADOUT_ITEMS, A10_LOADOUT_ITEMS, SU27_LOADOUT_ITEMS, STARTUP_ITEMS, FIGHT_ITEMS, RESULT_ITEMS, MISSION_ITEMS, MISSION_LOST_ITEMS, MISSION_WON_ITEMS, panelHeight, pointAt } from './menu-layout.js';
+import { MENU, ITEMS, MAIN_ITEMS, PLAY_ITEMS, OPTIONS_ITEMS, BEGINNER_ITEMS, LOADOUT_ITEMS, A10_LOADOUT_ITEMS, SU27_LOADOUT_ITEMS, STARTUP_ITEMS, FIGHT_ITEMS, RESULT_ITEMS, MISSION_ITEMS, panelHeight, pointAt } from './menu-layout.js';
 import { skill } from '../sim/bandit-pilot.js';
 import { enemyKind } from '../sim/enemy-kind.js';
-import { drawSplit, drawNote } from './menu-rows.js';
+import { drawSplit } from './menu-rows.js';
+import { createScoreClipboard } from './score-clipboard.js';
 import { BUILD } from '../config/build.js';
 
 // Pages that open from a row, and the title of each list.
@@ -54,8 +55,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   let selected = 0;
   let half = 0; // which half of a split row is picked
   let drawn = '';
-  let verdict = '';   // how the last fight or mission ended
-  let reason = '';    // and a mission's why
+  let verdict = '';   // how the last fight ended
   let sliding = null; // which hand is dragging the time slider
   const pulled = { left: true, right: true };
 
@@ -66,7 +66,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   function draw() {
     if (onLoadoutPage() && items !== loadoutRows()) { items = loadoutRows(); fit(); } // the jet was just changed
     const level = Math.round(volume() * 100);
-    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${captions.isOn()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${enemyKind.name()}/${verdict}/${reason}`;
+    const state = `${items[0].id}/${selected}/${half}/${level}/${stopped('left')}/${stopped('right')}/${mic.isOff()}/${captions.isOn()}/${time.get()}/${jetName()}/${loadout.version()}/${skill.name()}/${enemyKind.name()}/${verdict}`;
     if (drawn === state) return;
     drawn = state;
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -76,7 +76,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
     g.font = 'bold 40px sans-serif';
-    const name = [RESULT_ITEMS, LOST_ITEMS, MISSION_LOST_ITEMS, MISSION_WON_ITEMS].includes(items) ? verdict : TITLES.get(items) ?? 'PAUSED';
+    const name = items === RESULT_ITEMS || items === LOST_ITEMS ? verdict : TITLES.get(items) ?? 'PAUSED';
     g.fillText(items === ITEMS || items === OPTIONS_ITEMS ? `${name}   volume ${level}%` : name, canvas.width / 2, MENU.titleHeight / 2);
     g.font = '20px sans-serif';
     g.fillStyle = '#9fb0c3';
@@ -85,7 +85,6 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     g.font = '36px sans-serif';
     items.forEach((item, i) => {
       const top = MENU.titleHeight + i * MENU.rowHeight;
-      if (item.note) { drawNote(g, canvas.width, reason, top); return; }
       if (item.split) { drawSplit(g, canvas.width, item, i, top, { selected, half, stopped }); return; }
       if (item.slider) { drawSlider(g, top, MENU.rowHeight, time.get(), i === selected); return; }
       const on = item.id === 'noMic' && mic.isOff();
@@ -124,6 +123,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   }
 
   function close() {
+    clipboard.close();
     items = ITEMS;
     trail = [];
     title = false;
@@ -149,14 +149,23 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
       turnTo(trail.pop() ?? MAIN_ITEMS);
       return;
     }
-    if (id === 'missionMenu') { trail = []; turnTo(ITEMS); return; }
     if (id === 'resume') close();
     onChoose(id);
     if (panel.visible) draw();
   }
 
+  // A mission's score (ui/score-clipboard.js). It stands in for the menu while it is up.
+  const clipboard = createScoreClipboard(parent, { onChoose: (id) => (id === 'missionMenu' ? pauseList() : onChoose(id)) });
+  function pauseList() {
+    clipboard.close();
+    items = ITEMS;
+    trail = [];
+    setOpen(true);
+  }
+
   // hands: { left, right } from input/hands.js. Right hand wins if both point at it.
   function update(hands) {
+    if (clipboard.isOpen()) { clipboard.update(hands); return; }
     if (!panel.visible) return;
     pop();
     beam.visible = false;
@@ -184,6 +193,7 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   }
 
   function key(code) {
+    if (clipboard.isOpen()) { clipboard.key(code); return; }
     if (!panel.visible) return;
     if (code === 'ArrowDown') selected = (selected + 1) % items.length;
     if (code === 'ArrowUp') selected = (selected + items.length - 1) % items.length;
@@ -200,7 +210,8 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
 
   // The main menu only closes by choosing a start. Elsewhere the button goes back a page.
   function toggle() {
-    if (trail.length) turnTo(trail.pop());
+    if (clipboard.isOpen()) pauseList();
+    else if (trail.length) turnTo(trail.pop());
     else if (items !== MAIN_ITEMS) setOpen(!panel.visible);
   }
 
@@ -221,14 +232,10 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
   function result(text) {
     if (!text) return;
     if (text.title) {
-      verdict = text.title;
-      reason = text.reason;
-      items = text.win ? MISSION_WON_ITEMS : MISSION_LOST_ITEMS;
-      trail = [ITEMS];
-      setOpen(true);
-      selected = 1; // the first button, under the reason
-      drawn = '';
-      draw();
+      setOpen(false);
+      items = ITEMS;
+      trail = [];
+      clipboard.open(text);
       return;
     }
     verdict = text;
@@ -238,5 +245,5 @@ export function createMenu(parent, { onChoose, volume, stopped, time, jetName = 
     setOpen(true);
   }
 
-  return { update, key, toggle, close, show, hide, result, isOpen: () => panel.visible, onLoadout: () => panel.visible && onLoadoutPage(), onTitle: () => title };
+  return { update, key, toggle, close, show, hide, result, isOpen: () => panel.visible || clipboard.isOpen(), onClipboard: clipboard.isOpen, onLoadout: () => panel.visible && onLoadoutPage(), onTitle: () => title };
 }

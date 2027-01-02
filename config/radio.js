@@ -12,6 +12,8 @@ export const CALLS = {
   askTaxi: { by: 'pilot', text: 'Tower, Viper one six, request taxi.' },
   askTakeoff: { by: 'pilot', text: 'Tower, Viper one six, ready for departure, request takeoff.' },
   askLanding: { by: 'pilot', text: 'Tower, Viper one six, inbound, request landing.' },
+  // said by itself as a HARM leaves (MISSILES.harm.call, sim/pilot-calls.js); urgent: ahead of what waits
+  magnum: { by: 'pilot', text: 'Magnum.', urgent: true },
   // the tower
   sayAgain: { by: 'tower', text: 'Viper one six, Tower, say again your request.' },
   wait: { by: 'tower', text: 'Viper one six, Tower, standby one.' },

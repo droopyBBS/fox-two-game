@@ -199,5 +199,12 @@ export function createControls() {
     ejectHandle.reset();
   }
 
-  return { state, inReach, update, setThrottle, held: () => ({ stick: !!stickGrab, throttle: !!throttleGrab }) };
+  // Drops the stick and throttle, as if let go: each must be squeezed afresh. For the score clipboard,
+  // which takes the hands while this is not being updated.
+  function letGo() {
+    stickGrab = throttleGrab = null;
+    wasSqueezed.left = wasSqueezed.right = true;
+  }
+
+  return { state, inReach, update, setThrottle, letGo, held: () => ({ stick: !!stickGrab, throttle: !!throttleGrab }) };
 }

@@ -7,6 +7,7 @@ import { createBoomRadio } from './boom-logic.js';
 import { createRadioCaption } from '../ui/radio-caption.js';
 import { captions } from '../ui/captions.js';
 import { helper } from '../sim/helper-calls.js';
+import { pilotCalls } from '../sim/pilot-calls.js';
 
 const NO_POWER = { by: 'pilot', text: 'RADIO HAS NO POWER: switch the generator on first' };
 
@@ -27,6 +28,7 @@ export function createRadioSession(renderer, sound) {
     tower.reset(!onGround, cleared);
     radio.reset();
     boom.reset();
+    pilotCalls.take();
   }
 
   // Call every frame. active: false while paused or crashed, which drops anything being said.
@@ -45,6 +47,8 @@ export function createRadioSession(renderer, sound) {
       if (asked && !powered) calls.push(NO_POWER); // the tower stays silent: say why
       if (asked?.say) calls.unshift(asked.say); // what was heard, shown first
       calls.push(...lines); // the instructor's
+      const said = pilotCalls.take(); // "Magnum": nobody presses anything for it
+      if (powered) calls.push(...said);
       const heard = radio.update(dt, calls, r.pullUp || !!speaking);
       if (speaking) sound.duck(); // the engine makes way for the microphone
       // The instructor's words are on the lesson card already.

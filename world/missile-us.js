@@ -1,10 +1,11 @@
-// The shapes of the AIM-9X Sidewinder and AIM-120C AMRAAM, from photos of the real ones: each one
+// The shapes of the AIM-9X Sidewinder, AIM-120C AMRAAM and AGM-88C HARM, from photos of the real ones: each one
 // merged mesh with one painted picture (missile-skin.js), so one draw call, as missile-model.js does
 // for the others. Distances are in metres back from the nose tip; the nose points to -z and the
 // middle of the body is the origin.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MISSILES } from '../config/missile.js';
+import { HARM } from '../config/harm.js';
 import { SKIN, PATCH, SWATCH, paintSkin } from './missile-skin.js';
 
 const SIDES = 24;
@@ -106,13 +107,34 @@ function aim120(L, R) {
   ];
 }
 
-const BUILD = { aim9, aim120 };
+function harm(L, R) {
+  const { lathe, solid, skin, four, block, hanger, nozzle } = kit(L, R);
+  const out = (outline) => outline.map(([d, h]) => [d, h - R * 0.93]); // the kit counts from the skin
+  return [
+    // The blunt-tipped radome, then the long nose curve into the full width body.
+    skin([[0, 0], [0.008, 0.013], [0.03, 0.029], [0.11, 0.066], [0.205, 0.089]]),
+    skin([[0.205, 0.089], [0.33, 0.107], [0.48, 0.120], [0.70, R]]),
+    skin([[0.70, R], [1.6, R], [2.6, R], [L - 0.07, R]]),
+    skin([[L - 0.07, R], [L - 0.06, R * 0.9], [L, R * 0.86]]),
+    ...nozzle(R * 0.86, R * 0.68),
+    solid(lathe([[0.202, 0.0905], [0.212, 0.092]]), 'steel'),                          // the radome's joint ring
+    ...four(out(HARM.wing), 0.014, 'front'),                                           // the moving wings
+    ...four(out(HARM.tail), 0.012, 'tail'),                                            // the fixed tail fins
+    ...four([[1.80, 0.0], [1.82, 0.012], [2.03, 0.012], [2.05, 0.0]], 0.03, 'front'),  // the wing hubs
+    ...hanger(2.20), ...hanger(3.20),
+    block(2.65, 0.05, 0.022, 0.66, R + 0.006, 'paint'),                                // the strip between the hangers
+    block(2.62, 0.028, 0.014, 2.3, -R - 0.004, 'paint'),                               // the cable cover underneath
+  ];
+}
+
+const BUILD = { aim9, aim120, harm };
 const shared = {};
 
-// The mesh parts of 'aim9' or 'aim120', built once: { geometry, material }. Null for the other kinds.
+// The mesh parts of 'aim9', 'aim120' or 'harm', built once: { geometry, material }. Null for the other kinds.
 export function usMissile(type) {
   if (!BUILD[type]) return null;
-  const L = MISSILES[type].length, R = MISSILES[type].width / 2;
+  const size = type === 'harm' ? HARM : MISSILES[type];
+  const L = size.length, R = size.width / 2;
   shared[type] ??= {
     geometry: mergeGeometries(BUILD[type](L, R)),
     material: new THREE.MeshPhongMaterial({ map: paintSkin(type, L, R), specular: 0x3d4144, shininess: 45, side: THREE.DoubleSide }),

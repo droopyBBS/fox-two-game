@@ -43,6 +43,8 @@ function drawCallouts({ g, texture }) {
     g.fillText(`"${lines[0]}`, 16, y + 62);
     g.fillText(`${lines[1]}"`, 28, y + 100);
   });
+  g.font = '21px sans-serif';
+  g.fillText('Said for you when a HARM leaves: "Magnum"', 16, 724);
   texture.needsUpdate = true;
 }
 

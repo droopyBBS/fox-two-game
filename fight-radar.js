@@ -62,7 +62,7 @@ export function createFightRadar() {
       const needs = (m) => m.supported && !m.active && !(MISSILES[m.type].semiActive && m.age >= 5 && !closing(m, me));
       support = missiles.filter(needs).length;
       stock = left;
-      const shoot = there && shooter.step(dt, { enemy, me, locked: state === 'track', inAir, left, armed }, jet.shot[skill.name()]);
+      const shoot = there && shooter.step(dt, { enemy, me, missile: MISSILES[jet.radarMissile], locked: state === 'track', inAir, left, armed }, jet.shot[skill.name()]);
       // What your warning scope shows: its radar (guiding, while a missile needs it), and each missile
       // whose own seeker is on. One that has lost the link shows nothing until then.
       const guided = missiles.filter((m) => needs(m) && (MISSILES[m.type].semiActive || RWR.datalinkLaunch));

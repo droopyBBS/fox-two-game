@@ -2,17 +2,19 @@
 import { DISPLAYS } from '../config/displays.js';
 import { MISSILES } from '../config/missile.js';
 import { GBU12 } from '../config/gbu12.js';
+import { HARM } from '../config/harm.js';
 import { loadout } from './loadout.js';
 
 // weapon: the picked one's name, as the weapon status gives it (null is the gun).
 const storeOf = (weapon) => (weapon === null ? null
-  : weapon === GBU12.name ? 'gbu12' : weapon === MISSILES.aim9.name ? 'aim9' : 'aim120');
+  : weapon === GBU12.name ? 'gbu12' : weapon === HARM.name ? 'harm'
+    : weapon === MISSILES.aim9.name ? 'aim9' : 'aim120');
 
 // The stores page. The real one follows the master mode: the inventory, the air-to-air missile
 // page, or an air-to-ground page. ground: A-G is on. master: MASTER ARM, 'arm', 'off' or 'sim'.
 export function smsPage({ weapon, ground, master, rounds }) {
   const store = storeOf(weapon);
-  const mode = store === 'gbu12' ? 'ag' : store ? 'aam' : ground ? 'strafe' : 'inventory';
+  const mode = store === 'gbu12' || store === 'harm' ? 'ag' : store ? 'aam' : ground ? 'strafe' : 'inventory';
   const next = store ? loadout.next(store, 'f16')?.id : null;
   const stations = loadout.stations('f16').map((s) => {
     const on = loadout.on(s.id, 'f16');
@@ -26,6 +28,7 @@ export function smsPage({ weapon, ground, master, rounds }) {
   }).sort((a, b) => a.number - b.number);
   return {
     mode,
+    bomb: store === 'gbu12',
     status: { arm: 'RDY', sim: 'SIM', off: '' }[master],
     code: store ? DISPLAYS.storeCodes[store] : 'GUN',
     count: store ? loadout.count(store, 'f16') : rounds,

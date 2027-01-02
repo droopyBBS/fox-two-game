@@ -84,9 +84,10 @@ export function missileSounds(missiles) {
   const where = (r, t) => missiles.place(r, t).slice(0, 3);
   const events = [];
   for (const r of list) {
-    events.push({ t: r.born, kind: 'launch', at: where(r, r.born) });
+    const harm = M(r).antiRadar; // its own two sounds (config/harm.js), carrying as far as a launch
+    events.push({ t: r.born, kind: harm ? 'harmLaunch' : 'launch', ...(harm && { near: 'launch' }), at: where(r, r.born) });
     const lit = r.born + drop(r);
-    if (r.died === null || r.died > lit) events.push({ t: lit, kind: 'ignite', near: 'launch', at: where(r, lit) });
+    if (r.died === null || r.died > lit) events.push({ t: lit, kind: harm ? 'harmIgnite' : 'ignite', near: 'launch', at: where(r, lit) });
     if (r.burst && r.died !== null) events.push(boom(r.died, 'missile', r.end));
   }
   return {

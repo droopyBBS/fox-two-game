@@ -7,7 +7,7 @@ import { PLUME_MATERIAL, plumeGeometry } from './missile-plume.js';
 
 const S = MISSILES.smoke, GLOW = MISSILES.glow;
 const RAD = Math.PI / 180;
-const TYPES = ['aim9', 'aim120', 'r73', 'r27r', 'r27et', 'osa', 'igla'];
+const TYPES = ['aim9', 'aim120', 'r73', 'r27r', 'r27et', 'osa', 'igla', 'harm'];
 
 let shapes = null; // the flames, shared by every body
 function flameShapes() {

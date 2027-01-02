@@ -1,4 +1,4 @@
-// The paint on the AIM-9X and AIM-120C: one picture per missile, drawn by code, wrapped round the
+// The paint on the AIM-9X, AIM-120C and AGM-88C: one picture per missile, drawn by code, wrapped round the
 // body (missile-us.js). It holds the colours, warning bands, section joints, screws, access panels
 // and stencilled lettering, plus a strip underneath for the fins and small parts.
 // Distances are in metres back from the nose tip. Matched to photos of the real missiles.
@@ -10,6 +10,21 @@ export const PATCH = { front: [0, 392, 256, 112], tail: [272, 392, 256, 112] };
 export const SWATCH = { paint: 560, steel: 624, nozzle: 688, soot: 752, dark: 816 }; // x of each 48 px square at y 424
 
 const LOOK = {
+  harm: {
+    paint: '#d6d5cc', front: '#cbcbc3', tail: '#c6c7bf', seed: 88,
+    sections: [[0, 0.205, '#e4e2d8'], [2.105, 4.17, '#d0cfc6']],
+    bands: [[0.765, 0.82, '#d8ae25'], [2.105, 2.14, '#7d4f2a'], [3.64, 3.655, '#a5281f']], // explosive, motor, tail
+    joints: [0.205, 0.70, 1.285, 1.82, 1.865, 2.10, 2.22, 2.42, 3.02, 3.16, 3.70],
+    panels: [[1.52, 0.11, 0.06], [3.30, 0.14, 0.05]],
+    stencils: [
+      [0.40, 0.012, ['NO HOLD']],
+      [0.87, 0.021, ['AGM-88C  HARM', 'GUIDED MISSILE, AIR']],
+      [1.36, 0.012, ['WARHEAD SECTION', 'WDU-37/B', 'SER NO 04417']],
+      [1.90, 0.011, ['NO HOLD']],
+      [2.55, 0.018, ['ROCKET MOTOR', 'SR113-TC-1', 'LOT ATK08C002']],
+      [3.76, 0.024, ['HM04417']],
+    ],
+  },
   aim9: {
     paint: '#d3d5d2', front: '#6b6c69', tail: '#a19e95',
     // [from, to, colour] sections along the body
@@ -47,7 +62,7 @@ function random(seed) {
 }
 
 export function paintSkin(kind, length, radius) {
-  const look = LOOK[kind], rand = random(kind === 'aim9' ? 91 : 120);
+  const look = LOOK[kind], rand = random(look.seed ?? (kind === 'aim9' ? 91 : 120));
   const canvas = document.createElement('canvas');
   canvas.width = SKIN.width; canvas.height = SKIN.height;
   const g = canvas.getContext('2d');

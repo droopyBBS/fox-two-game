@@ -69,7 +69,7 @@ export function drawSms(g, page) {
     text(g, page.status, S / 2, S * 0.64, 52);
   } else {
     osb(g, 1, page.mode === 'ag' ? 'A-G' : 'AAM');
-    if (page.mode === 'ag') {
+    if (page.bomb) {
       osb(g, 2, 'CCRP'); // released on the pod's point
       osb(g, 8, '1 SGL');
     }

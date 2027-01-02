@@ -2,6 +2,7 @@
 // far away (lined up with the real horizon) and are only visible through the glass.
 import * as THREE from 'three';
 import { UI } from '../config/ui.js';
+import { PERFORMANCE } from '../config/performance.js';
 import { runwayCue } from './runway-cue.js';
 import { drawGunSight } from './gun-sight.js';
 import { drawA10Hud } from './hud-a10.js';
@@ -14,6 +15,7 @@ import { airframe } from '../sim/airframe.js';
 import { F16 } from '../config/f16.js';
 import { armText } from './hud-arm.js';
 import { drawAmraamHud } from './hud-amraam.js';
+import { drawHarmCue } from './hud-harm.js';
 
 // The picture covers these slopes (tangents of the angle from straight ahead).
 const LEFT = -0.15, RIGHT = 0.15, BOTTOM = -0.19, TOP = 0.1;
@@ -136,7 +138,12 @@ export function createHud() {
 
   // data: flight readings. jetQuaternion: the attitude being drawn this frame.
   // locked: which way the locked plane lies in the world, or null (see target-boxes.js).
+  let drawn = -Infinity;
   function draw(data, jetQuaternion, locked = null) {
+    // Sending a new picture to the headset costs time, so not every frame (3 ms of slack for jitter).
+    const now = performance.now(), rate = PERFORMANCE.hudRate;
+    if (rate && now - drawn < 1000 / rate - 3) return;
+    drawn = now;
     g.clearRect(0, 0, SIZE, HEIGHT);
     g.strokeStyle = g.fillStyle = GREEN;
     g.lineWidth = 4;
@@ -199,7 +206,7 @@ export function createHud() {
     text(`M ${data.mach.toFixed(2)}`, px(-0.135), py(-0.075 - drop), 'left');
     text(`AOA ${data.alpha.toFixed(0)}`, px(-0.135), py(-0.098 - drop), 'left');
     const arm = data.weapon;
-    text(arm?.name ? `${arm.name} ${arm.left}  ${arm.cue}` : `GUN ${String(data.rounds ?? 0).padStart(3, '0')}`, px(-0.135), py(-0.121 - drop), 'left');
+    text(arm?.name ? `${arm.label ?? arm.name} ${arm.left}  ${arm.cue}`: `GUN ${String(data.rounds ?? 0).padStart(3, '0')}`, px(-0.135), py(-0.121 - drop), 'left');
     const amraam = data.weapon?.amraam; // the launch scale takes the right side below the altitude
     if (data.speedBrake) text('SPD BRK', px(0.135), py(amraam ? -0.022 : -0.075), 'right');
     drawGunSight(g, { px, py, text }, data);
@@ -208,6 +215,7 @@ export function createHud() {
     g.font = 'bold 27px monospace';
     const ground = airframe() === 'f18' ? drawF18Ground : drawGroundHud; // ground mode, each jet's own
     ground(g, { px, py, text, project }, tgp.status(), data.flash, data.weapon?.bomb);
+    if (data.weapon?.harm) drawHarmCue(g, { px, py, text }, data.weapon.harm);
     if (data.message) text(data.message, px(0), py(-0.09));
     if (data.warning && data.flash) {
       g.font = 'bold 40px monospace';

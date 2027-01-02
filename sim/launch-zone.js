@@ -15,9 +15,15 @@ export function predict(M, shot, minSpeed, turning = false) {
   const rate = turning ? (C.turnG * G) / Math.max(shot.targetSpeed, 100) : 0;
   let range = shot.range, speed = shot.speed, travel = 0, angle = shot.angle;
   let active = !M.active || range <= M.active ? 0 : null;
+  // Gravity along the straight line up or down to it. Holding its weight across that line is the load.
+  const rise = shot.targetAltitude - shot.altitude;
+  const climb = Math.max(-1, Math.min(1, rise / Math.max(shot.range, 1)));
+  const load = G * Math.sqrt(1 - climb * climb);
   for (let age = 0; age < M.life; age += H) {
-    const altitude = shot.altitude + (shot.targetAltitude - shot.altitude) * Math.min(1, travel / Math.max(shot.range, 1));
-    speed = Math.min(M.topSpeed, Math.max(0, speed + speedChange(M, age, altitude, speed) * H));
+    const done = Math.min(1, travel / Math.max(shot.range, 1));
+    const altitude = shot.altitude + rise * done;
+    const along = age < drop ? 0 : speedChange(M, age, altitude, speed, load) - (done < 1 ? G * climb : 0);
+    speed = Math.min(M.topSpeed, Math.max(0, speed + along * H));
     if (age > drop + M.burn && speed < minSpeed) break; // out of puff
     const next = range - (speed + shot.targetSpeed * Math.cos(angle)) * H;
     if (active === null && next <= M.active) active = age + H;

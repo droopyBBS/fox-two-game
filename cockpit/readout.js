@@ -24,7 +24,7 @@ export function createReadout() {
   }
 
   // Frame rate and throttle as two big numbers, then two small lines.
-  function draw({ fps, throttle, afterburner, status, note, alert }) {
+  function draw({ fps, timing, throttle, afterburner, status, note, alert }) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.textAlign = 'center';
@@ -33,6 +33,7 @@ export function createReadout() {
     text(afterburner ? 'THR  AB' : 'THR', 288, 20, 30, '#4f4', 180);
     text(`${fps}`, 96, 92, 110, '#fff', 180);
     text(`${throttle}`, 288, 92, 110, '#fff', 180);
+    text(timing, 192, 148, 28, '#9c9', 376);
     text(status, 192, 176, 36, '#4f4', 376);
     text(note, 192, 226, alert ? 38 : 32, alert ? '#fb0' : '#4f4', 376); // a message is amber
     texture.needsUpdate = true;

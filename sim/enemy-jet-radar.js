@@ -49,9 +49,7 @@ export function createJetRadar(id, k = 0) {
       const inAir = missiles.filter((m) => m.supported && closing(m, me)).length;
       let shoot = false;
       if (there) {
-        const S = A.skills[skill.name()];
-        const away = me.vn * (me.north - enemy.north) + me.ve * (me.east - enemy.east) > 0;
-        shoot = shooter.step(dt, { enemy, me, locked: state === 'track', inAir, left, armed }, away ? { ...S, range: S.range * A.rear } : S);
+        shoot = shooter.step(dt, { enemy, me, missile: MISSILES.r27r, locked: state === 'track', inAir, left, armed }, A.skills[skill.name()]);
       }
       const guided = missiles.filter((m) => m.supported && (MISSILES[m.type].semiActive || RWR.datalinkLaunch));
       const shot = Math.max(0, ...guided.map((m) => m.id));

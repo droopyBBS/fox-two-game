@@ -1,9 +1,11 @@
 // Missile sounds, all loud: the seeker's growl and tone (AIM-9) or lock call (AIM-120) when a missile is
 // ready to fire (a woman's voice saying "Lock" every few seconds), the clunk and hiss of the launch rack, the roar when the motor lights, the
-// steady rocket noise while one burns near you. Explosions are not here: missile bursts and bombs are
+// steady rocket noise while one burns near you. The HARM slides off a rail, so it has its own two sounds
+// (config/harm.js sound). Explosions are not here: missile bursts and bombs are
 // far-off booms (sim/booms.js). A bomb leaving the rack only clunks.
 // level is the volume setting (config/audio.js, volume.missile).
 import { LOCK_CALL, SEEKER_SOUND, MISSILES } from '../config/missile.js';
+import { HARM } from '../config/harm.js';
 import { createSu27Tone } from './su27-tone.js';
 
 // The single bangs, also played by the crash replay (replay-sound.js).
@@ -11,20 +13,45 @@ export const BANGS = {
   launch: { gain: 2.2, low: 300, high: 3500, decay: 0.5, thump: 2.2 },  // the rack: whump and hiss
   release: { gain: 0.6, low: 120, high: 500, decay: 0.18, thump: 2 },   // a bomb: the hooks letting go
   ignite: { gain: 3.5, low: 250, high: 6000, decay: 1.8, thump: 1.8 },  // the motor lights
+  harmLaunch: HARM.sound.launch, // the HARM sliding off its rail
+  harmIgnite: HARM.sound.ignite,
 };
 
-// A burst of noise through a filter that sweeps, with a low thump under it.
-export function missileBang(context, out, noise, level, { gain, low, high, decay, thump = 0 }) {
+// A burst of noise through a filter that sweeps, with a low thump under it. The rest of a spec is
+// optional and explained in config/harm.js.
+export function missileBang(context, out, noise, level, { gain, low, high, decay, thump = 0, from, attack = 0, clack, crackle }) {
   const now = context.currentTime;
   const source = noise();
   const filter = context.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(high, now);
+  filter.frequency.setValueAtTime(from ?? high, now);
+  if (from) filter.frequency.exponentialRampToValueAtTime(high, now + attack);
   filter.frequency.exponentialRampToValueAtTime(Math.max(low, 80), now + decay);
   const g = context.createGain();
-  g.gain.setValueAtTime(gain * level, now);
+  g.gain.setValueAtTime(gain * level * (attack ? 0.3 : 1), now);
+  if (attack) g.gain.linearRampToValueAtTime(gain * level, now + attack);
   g.gain.exponentialRampToValueAtTime(0.0005, now + decay);
-  source.connect(filter).connect(g).connect(out);
+  source.connect(filter).connect(g);
+  if (crackle) {
+    const flutter = context.createGain(), beat = context.createOscillator(), depth = context.createGain();
+    beat.type = 'square';
+    beat.frequency.value = crackle.hz;
+    depth.gain.value = crackle.depth;
+    beat.connect(depth).connect(flutter.gain);
+    g.connect(flutter).connect(out);
+    beat.start(now);
+    beat.stop(now + decay + 0.1);
+  } else g.connect(out);
+  if (clack) {
+    const knock = context.createBiquadFilter();
+    knock.type = 'bandpass';
+    knock.frequency.value = clack.hz;
+    knock.Q.value = 2;
+    const kg = context.createGain();
+    kg.gain.setValueAtTime(clack.gain * level, now);
+    kg.gain.exponentialRampToValueAtTime(0.0005, now + clack.time);
+    source.connect(knock).connect(kg).connect(out);
+  }
   if (thump) {
     const body = context.createOscillator();
     body.frequency.setValueAtTime(110, now);
@@ -98,7 +125,8 @@ export function createMissileSound(context, master, noise, level) {
 
   const su27Tone = createSu27Tone(context, out, level); // the Su-27's own lock and launch beeps
 
-  let launches = 0, ignitions = 0, releases = 0;
+  const last = {}; // the counts as last heard
+  const COUNTS = { launches: BANGS.launch, releases: BANGS.release, ignitions: BANGS.ignite, harmLaunches: BANGS.harmLaunch, harmIgnitions: BANGS.harmIgnite };
   // w: the weapon readings from weapon-flight.js status(). paused: nothing is moving.
   // powered: the engine is running, without which the seeker says nothing.
   function update(w, paused, powered = true) {
@@ -112,11 +140,10 @@ export function createMissileSound(context, master, noise, level) {
       if (now - lastCall >= LOCK_CALL.every) { lastCall = now; say(); }
     } else lastCall = -Infinity;
     burnGain.setTargetAtTime(paused ? 0 : level * 2.2 * (w?.roar ?? 0), now, 0.05);
-    if (!w || paused) { launches = w?.launches ?? launches; ignitions = w?.ignitions ?? ignitions; releases = w?.releases ?? releases; return; }
-    if (w.launches > launches) bang(BANGS.launch);
-    if (w.releases > releases) bang(BANGS.release);
-    if (w.ignitions > ignitions) bang(BANGS.ignite);
-    launches = w.launches; ignitions = w.ignitions; releases = w.releases;
+    for (const [count, spec] of Object.entries(COUNTS)) {
+      if (!paused && w?.[count] > (last[count] ?? 0)) bang(spec);
+      last[count] = w?.[count] ?? last[count]; // what happened while paused is not played late
+    }
   }
   return { update };
 }

@@ -11,12 +11,14 @@ import { createDefenceMotion } from './world/enemy-defence-motion.js';
 import { createReplayDefenceView } from './world/replay-defences.js';
 import { flakSounds } from './sim/replay-sound-sources.js';
 import { liveLayer } from './world/live-layer.js';
+import { harm } from './sim/harm.js';
 
 const S = DEFENCES.sound;
 
 // jets: sim/enemy-jets.js, whose picture of you (and your damage) the defences shoot at.
 export function createDefenceFlight(world, jets) {
   const defences = createDefences({ you: jets.you, otherMissiles: () => jets.jets.flatMap((j) => j.missiles.flying()) });
+  harm.connect(() => (defences.live() ? defences.units : null)); // what the HARM's seeker listens to
   const view = createDefenceFireView(liveLayer(world));
   const motion = createDefenceMotion(world); // the turrets, launchers and shooters that turn
   const guns = defences.units.filter((u) => u.gun).map((u) => u.gun);

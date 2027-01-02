@@ -2,7 +2,7 @@
 // and the enemy area (enemy-flight.js, and its guns and missiles on the ground, enemy-defence-flight.js).
 // Only one of the two is there on any flight.
 import { F16 } from './config/f16.js';
-import { N, E, U, V, W } from './sim/flight.js';
+import { N, E, ALT, U, V, W } from './sim/flight.js';
 import { ENEMY_BASE } from './config/enemy-base.js';
 import { SCRAMBLE } from './config/scramble.js';
 import { placeLevel } from './sim/fight-start.js';
@@ -70,7 +70,7 @@ export function createOpponents(world, base) {
       const s = aircraft.state, said = a.note ?? b.note;
       sky.setHot(area.jets.live() && Math.hypot(s[N] - ENEMY_BASE.north, s[E] - ENEMY_BASE.east) < NOTCH.nearBase);
       const told = goal.step(dt, { me: { north: s[N], east: s[E] }, gone: options.gone, quiet: !!said });
-      const aim = mission.step(dt, { me: { north: s[N], east: s[E] }, onGround: aircraft.onGround, speed: Math.hypot(s[U], s[V], s[W]), gone: options.gone });
+      const aim = mission.step(dt, { me: { north: s[N], east: s[E] }, up: s[ALT], onGround: aircraft.onGround, speed: Math.hypot(s[U], s[V], s[W]), gone: options.gone });
       return { note: said ?? aim ?? told, broke: a.broke ?? b.broke, destroyed: a.destroyed || b.destroyed };
     },
     // Everything that fights you, as it is now, for the crash replay; null on a flight with nothing.

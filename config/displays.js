@@ -1,10 +1,12 @@
+import { HARM } from './harm.js';
+
 // The F-16's small live displays: the stores page, the keypad's text window, the stand-by flight
 // display, the fuel quantity indicator and the warning scope (cockpit/live-displays.js).
 export const DISPLAYS = {
   // The real station numbers behind the loadout page's rows: 1 and 9 are the wingtips, 5 the
   // centreline (nothing hangs there in the game).
   stations: { tipL: 1, midL: 2, inL: 3, inR: 7, midR: 8, tipR: 9 },
-  storeCodes: { aim9: 'A9X', aim120: 'A120C', gbu12: 'GB12' },
+  storeCodes: { aim9: 'A9X', aim120: 'A120C', gbu12: 'GB12', harm: HARM.code },
   gunAmmo: 'PGU28', // the round's name under the gun's count
   // The keypad window's first page (communications, navigation, identification). The game has no
   // radio tuning, TACAN or IFF, so these stay as typed here.

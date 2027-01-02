@@ -1,6 +1,7 @@
 // The radar picture on the centre screen, laid out like the F-16's: left to right is the angle
 // off the nose, bottom to top is distance. The F-18 has its own page (f18/page-radar.js), drawn
-// on the same canvas, which sits on its right DDI.
+// on the same canvas, which sits on its right DDI. With the HARM picked, the F-16's screen shows that
+// missile's page instead (page-harm.js), and the radar goes on working underneath.
 import * as THREE from 'three';
 import { CENTRE } from '../cockpit/centre-screen.js';
 import { RADAR } from '../config/radar.js';
@@ -15,6 +16,8 @@ import { su27Wcs } from '../sim/su27-wcs.js';
 import { armament } from '../sim/arming.js';
 import { amraamCues } from '../sim/amraam-cues.js';
 import { drawAmraamRadar } from './radar-amraam.js';
+import { harm } from '../sim/harm.js';
+import { drawHarmPage } from './page-harm.js';
 
 const WIDE = 512, TALL = 500;
 const LEFT = 36, RIGHT = 476, TOP = 98, BOTTOM = 458; // the scope itself
@@ -64,7 +67,14 @@ export function createRadarScreen() {
     cursor: { ...cursor.at(), on: cursor.target() !== null },
   });
 
+  const harmUp = () => airframe() === 'f16' && harm.selected();
+
   function draw(r) {
+    if (harmUp()) {
+      drawHarmPage(ctx);
+      texture.needsUpdate = true;
+      return;
+    }
     if (airframe() === 'su27') { // its display shows the radar only with the weapons armed (su27/page-radar.js)
       drawSu27Radar(ctx, scope());
       texture.needsUpdate = true;
@@ -156,15 +166,17 @@ export function createRadarScreen() {
       reset();
       return;
     }
-    if (active && tapped === 'rangeUp') radar.changeRange(1);
-    if (active && tapped === 'rangeDown') radar.changeRange(-1);
-    if (active && tapped === 'radarMode' && airframe() === 'f16') radar.toggleMode(); // the F-16's only
+    const hidden = harmUp(), touched = active && !hidden ? tapped : null; // the radar's buttons, while its page shows
+    if (touched === 'rangeUp') radar.changeRange(1);
+    if (touched === 'rangeDown') radar.changeRange(-1);
+    if (touched === 'radarMode' && airframe() === 'f16') radar.toggleMode(); // the F-16's only
     radar.update(active ? dt : 0, r, targets, { bug: lock.id(), aim: cursor.at().x * RADAR.azimuth });
     amraamCues.scale(radar.range());
     lock.keep(radar.seen(r, targets));
     const ground = tgp.on(); // ground mode: the thumbstick is the pod's, and the air lock stays as it is
-    if (ground) cursor.drop();
-    const snapped = cursor.update(active ? dt : 0, radar.contacts(), ground ? undefined : hand, active && onStick, radar.range());
+    const taken = ground || hidden; // with the HARM's page up it is that list's
+    if (taken) cursor.drop();
+    const snapped = cursor.update(active ? dt : 0, radar.contacts(), taken ? undefined : hand, active && onStick, radar.range());
     if (snapped !== null) lock.select(snapped); // the circle landing on a plane locks it, like B
     if (airframe() === 'su27') {
       su27Wcs.setScope(scope());
